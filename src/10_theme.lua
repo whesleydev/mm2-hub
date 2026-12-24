@@ -36,6 +36,16 @@ follow=false,follow_target=nil,
 farmhover=true,farmhide_dist=30,collect_dist=12,
 pickup=false,pickup_radius=45,silent=false,autokill_onlymurderer=false,skin=false,
 dumphook=false,silent_remote="",silent_remote_on=false,uiscale=0.85,autoupdate=false,
+-- esp estetica
+col_murderer=Color3.fromRGB(255,60,60),
+col_sheriff=Color3.fromRGB(70,140,255),
+col_innocent=Color3.fromRGB(90,220,130),
+esp_trans=0,
+boxfill=false,boxfill_alpha=80,
+skel_thick=1.2,spline_thick=1.2,spline_origin="baixo",
+dot_size=4,text_size=12,
+cham_alpha=60,cham_outline=true,
+only_murderer=false,esp_hz=0,
 -- ui
 blur=true,
 }

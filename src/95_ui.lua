@@ -436,58 +436,119 @@ end
 
 -- ========== ESP
 do
+local function c2hex(c)
+return string.format("%02X%02X%02X",math.floor(c.R*255),math.floor(c.G*255),math.floor(c.B*255))
+end
+local function hex2c(h)
+h=tostring(h):gsub("#",""):gsub("%s","")
+if #h==3 then h=h:sub(1,1)..h:sub(1,1)..h:sub(2,2)..h:sub(2,2)..h:sub(3,3)..h:sub(3,3) end
+if #h~=6 then return nil end
+local r=tonumber(h:sub(1,2),16); local g=tonumber(h:sub(3,4),16); local b=tonumber(h:sub(5,6),16)
+if not (r and g and b) then return nil end
+return Color3.fromRGB(r,g,b)
+end
+local PRESETS={{255,60,60},{70,140,255},{90,220,130},{255,215,70},{190,120,255},{240,240,245}}
+local function colorRow(page,label,key)
+local row=card(page,96)
+local l=Instance.new("TextLabel")
+l.BackgroundTransparency=1
+l.Size=UDim2.new(1,0,0,16)
+l.Position=UDim2.fromOffset(12,4)
+l.Font=Enum.Font.Gotham
+l.TextSize=11
+l.TextColor3=THEME.text
+l.TextXAlignment=Enum.TextXAlignment.Left
+regText(l,label)
+l.Parent=row
+local sw=Instance.new("Frame")
+sw.Size=UDim2.fromOffset(26,26)
+sw.Position=UDim2.new(1,-38,0,20)
+sw.BackgroundColor3=cfg[key]
+sw.BorderSizePixel=0
+sw.Parent=row
+corner(sw,6)
+local sws=Instance.new("UIStroke")
+sws.Color=THEME.line; sws.Thickness=1; sws.Parent=sw
+local tb=Instance.new("TextBox")
+tb.Size=UDim2.new(1,-70,0,22)
+tb.Position=UDim2.fromOffset(12,22)
+tb.BackgroundColor3=Color3.fromRGB(20,22,28)
+tb.BorderSizePixel=0
+tb.Font=Enum.Font.Code
+tb.TextSize=11
+tb.TextColor3=THEME.text
+tb.TextXAlignment=Enum.TextXAlignment.Left
+tb.ClearTextOnFocus=false
+tb.Text="# "..c2hex(cfg[key])
+tb.Parent=row
+corner(tb,6)
+local function apply(c)
+cfg[key]=c
+sw.BackgroundColor3=c
+tb.Text="# "..c2hex(c)
+end
+tb.FocusLost:Connect(function()
+local c=hex2c(tb.Text)
+if c then apply(c) log(label..": #"..c2hex(c)) else tb.Text="# "..c2hex(cfg[key]) log(label..": hex invalido") end
+end)
+local px=12
+for i,p in ipairs(PRESETS) do
+local b=Instance.new("TextButton")
+b.Size=UDim2.fromOffset(28,20)
+b.Position=UDim2.fromOffset(px,68)
+b.BackgroundColor3=Color3.fromRGB(p[1],p[2],p[3])
+b.BorderSizePixel=0
+b.Text=""
+b.Parent=row
+corner(b,5)
+b.Activated:Connect(function() apply(Color3.fromRGB(p[1],p[2],p[3])) end)
+px=px+31
+end
+end
+
 local pgE=newPage("ESP")
-section(pgE,"NOMES")
+section(pgE,"GERAL")
 toggle(pgE,"Nome","name")
 toggle(pgE,"Role","role")
 toggle(pgE,"Distancia","dist")
 toggle(pgE,"HP Bar","hp")
+slider(pgE,"Alcance (m)","maxdist",200,4000,100)
+toggle(pgE,"So assassino","only_murderer")
+slider(pgE,"Taxa (hz, 0=max)","esp_hz",0,120,15)
+slider(pgE,"Tamanho do texto","text_size",8,20,1)
+
 section(pgE,"CAIXA")
-local boxLbl=Instance.new("TextLabel")
-boxLbl.Size=UDim2.new(1,0,0,14)
-boxLbl.BackgroundTransparency=1
-boxLbl.Font=Enum.Font.Gotham
-boxLbl.TextSize=10
-boxLbl.TextColor3=THEME.sub
-boxLbl.TextXAlignment=Enum.TextXAlignment.Left
-boxLbl.Text="  atual: "..cfg.box
-boxLbl.Parent=pgE
-local boxRow=Instance.new("Frame")
-boxRow.Size=UDim2.new(1,0,0,30)
-boxRow.BackgroundTransparency=1
-boxRow.Parent=pgE
-local bx=0
-for _,m in ipairs({{"none","Off"},{"corpo","Corpo"},{"cantos","Cantos"},{"3d","3D"}}) do
-local b=Instance.new("TextButton")
-b.Size=UDim2.fromOffset(74,28)
-b.Position=UDim2.fromOffset(bx,0)
-b.BackgroundColor3=Color3.fromRGB(39,45,59)
-b.BorderSizePixel=0
-b.Text=m[2]
-b.Font=Enum.Font.GothamBold
-b.TextSize=10
-b.TextColor3=THEME.text
-b.Parent=boxRow
-corner(b,7)
-b.Activated:Connect(function()
-cfg.box=m[1]
-boxLbl.Text="  atual: "..m[1]
-log("caixa: "..m[1])
-end)
-bx=bx+78
-end
-section(pgE,"LINHAS")
+seg(pgE,"Modo da caixa","box",{{"none","Off"},{"corpo","Corpo"},{"cantos","Cantos"},{"3d","3D"}})
+slider(pgE,"Espessura","thickness",1,5,1)
+toggle(pgE,"Preencher caixa","boxfill")
+slider(pgE,"Alpha do fundo","boxfill_alpha",0,100,10)
+
+section(pgE,"ESQUELETO")
 toggle(pgE,"Esqueleto","skeleton")
+slider(pgE,"Espessura osso","skel_thick",1,4,1)
+
+section(pgE,"RASTRO / PONTO")
 toggle(pgE,"Snapline","spline")
+seg(pgE,"Origem do rastro","spline_origin",{{"baixo","Baixo"},{"centro","Centro"},{"topo","Topo"}})
+slider(pgE,"Espessura rastro","spline_thick",1,4,1)
 toggle(pgE,"Ponto na cabeca","dot")
-section(pgE,"CORPO")
+slider(pgE,"Tamanho do ponto","dot_size",1,10,1)
+
+section(pgE,"CHAMS")
 toggle(pgE,"Chams","chams")
+slider(pgE,"Transparencia chams","cham_alpha",0,100,10)
+toggle(pgE,"Contorno chams","cham_outline")
+
+section(pgE,"CORES")
 toggle(pgE,"Cor por role","byrole")
+colorRow(pgE,"Assassino","col_murderer")
+colorRow(pgE,"Xerife","col_sheriff")
+colorRow(pgE,"Inocente","col_innocent")
+colorRow(pgE,"Cor unica","color")
+
 section(pgE,"PERIGO")
 toggle(pgE,"Revelar assassino","reveal")
-section(pgE,"AJUSTE")
-slider(pgE,"Distancia maxima","maxdist",200,4000,100)
-slider(pgE,"Espessura","thickness",1,5,1)
+
 section(pgE,"STATUS")
 button(pgE,"Diagnostico ESP",function() espDebug() end)
 statL=Instance.new("TextLabel")
@@ -503,29 +564,8 @@ statL.TextYAlignment=Enum.TextYAlignment.Top
 statL.Text="..."
 statL.Parent=pgE
 corner(statL,8)
-button(pgE,"TESTE: renderiza NIGHT OK",function()
-local ch=myChar()
-local head=ch and partOf(ch,"Head")
-if not head then log("sem head") return end
-local bb=Instance.new("BillboardGui")
-bb.Size=UDim2.fromOffset(200,40)
-bb.Adornee=head
-bb.StudsOffsetWorldSpace=Vector3.new(0,2,0)
-bb.AlwaysOnTop=true
-bb.Parent=espGui
-local l=Instance.new("TextLabel")
-l.BackgroundTransparency=1
-l.Size=UDim2.new(1,0,1,0)
-l.Font=Enum.Font.GothamBlack
-l.TextSize=16
-l.TextColor3=Color3.fromRGB(120,255,160)
-l.Text="NIGHT OK"
-l.Parent=bb
-log("teste criado")
-task.delay(6,function() bb:Destroy() end)
-end,Color3.fromRGB(50,72,52))
-
 end
+
 -- ========== MOV
 do
 local pgM=newPage("MOV")

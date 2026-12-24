@@ -66,7 +66,7 @@ if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
 local running=true
-_G.NIGHT_VERSION="6.1"
+_G.NIGHT_VERSION="6.2"
 local LOGS={}
 local function log(msg)
 local s=tostring(msg)
@@ -119,6 +119,16 @@ follow=false,follow_target=nil,
 farmhover=true,farmhide_dist=30,collect_dist=12,
 pickup=false,pickup_radius=45,silent=false,autokill_onlymurderer=false,skin=false,
 dumphook=false,silent_remote="",silent_remote_on=false,uiscale=0.85,autoupdate=false,
+-- esp estetica
+col_murderer=Color3.fromRGB(255,60,60),
+col_sheriff=Color3.fromRGB(70,140,255),
+col_innocent=Color3.fromRGB(90,220,130),
+esp_trans=0,
+boxfill=false,boxfill_alpha=80,
+skel_thick=1.2,spline_thick=1.2,spline_origin="baixo",
+dot_size=4,text_size=12,
+cham_alpha=60,cham_outline=true,
+only_murderer=false,esp_hz=0,
 -- ui
 blur=true,
 }
@@ -213,7 +223,7 @@ local function poolOf(pl)
 local t=pool[pl]
 if not t then
 t={bill=nil,nameL=nil,distL=nil,hpb=nil,hpf=nil,tag=nil,hl=nil,
-   skel={},edges={},corners={},box=nil,dot=nil,spline=nil,
+   skel={},edges={},corners={},box=nil,boxFill=nil,dot=nil,spline=nil,
    boxAlt=nil,boxAltStroke=nil}
 pool[pl]=t
 end
@@ -240,6 +250,21 @@ return cfg.name or cfg.role or cfg.dist or cfg.hp or cfg.chams or cfg.reveal
 or cfg.box~="none" or cfg.skeleton or cfg.spline or cfg.dot
 end
 
+local function roleColor2(role)
+if role=="Murderer" then return cfg.col_murderer end
+if role=="Sheriff" then return cfg.col_sheriff end
+return cfg.col_innocent
+end
+
+local function espColor(role)
+if cfg.byrole then return roleColor2(role) end
+return cfg.color
+end
+
+local function espTrans()
+return math.clamp((cfg.esp_trans or 0)/100,0,1)
+end
+
 local function clearDrawing(t)
 for _,l in ipairs(t.skel) do pcall(function() l:Remove() end) end
 t.skel={}
@@ -250,6 +275,7 @@ for _,l in ipairs(t.corners) do pcall(function() l:Remove() end) end
 end
 t.corners={}
 if t.box then pcall(function() t.box:Remove() end); t.box=nil end
+if t.boxFill then pcall(function() t.boxFill:Remove() end); t.boxFill=nil end
 if t.dot then pcall(function() t.dot:Remove() end); t.dot=nil end
 if t.spline then pcall(function() t.spline:Remove() end); t.spline=nil end
 end
@@ -303,34 +329,34 @@ if t.bill then t.bill:Destroy() end
 local bb=Instance.new("BillboardGui")
 bb.Name="NightESP"
 bb.Adornee=head
-bb.Size=UDim2.fromOffset(200,52)
+bb.Size=UDim2.fromOffset(220,56)
 bb.StudsOffsetWorldSpace=Vector3.new(0,1.7,0)
 bb.AlwaysOnTop=true
 bb.LightInfluence=0
-bb.MaxDistance=8000
+bb.MaxDistance=cfg.maxdist*4
 bb.ResetOnSpawn=false
 bb.Parent=espGui
 
 local nm=Instance.new("TextLabel")
-nm.BackgroundTransparency=1; nm.Size=UDim2.new(1,0,0,15)
+nm.BackgroundTransparency=1; nm.Size=UDim2.new(1,0,0,16)
 nm.Font=Enum.Font.GothamBold; nm.TextSize=12; nm.TextColor3=Color3.new(1,1,1)
 nm.TextStrokeTransparency=0.35; nm.Text=""; nm.Parent=bb
 
 local dl=Instance.new("TextLabel")
-dl.BackgroundTransparency=1; dl.Size=UDim2.new(1,0,0,13); dl.Position=UDim2.fromOffset(0,15)
+dl.BackgroundTransparency=1; dl.Size=UDim2.new(1,0,0,13); dl.Position=UDim2.fromOffset(0,16)
 dl.Font=Enum.Font.Gotham; dl.TextSize=10; dl.TextColor3=Color3.fromRGB(206,214,230)
 dl.TextStrokeTransparency=0.45; dl.Text=""; dl.Parent=bb
 
 local hb=Instance.new("Frame")
 hb.BorderSizePixel=0; hb.BackgroundColor3=Color3.fromRGB(16,16,20)
-hb.Size=UDim2.new(0.8,0,0,4); hb.Position=UDim2.new(0.1,0,0,31)
+hb.Size=UDim2.new(0.8,0,0,4); hb.Position=UDim2.new(0.1,0,0,32)
 hb.Visible=false; hb.Parent=bb
 local hf=Instance.new("Frame")
 hf.BorderSizePixel=0; hf.BackgroundColor3=Color3.fromRGB(118,225,152)
 hf.Size=UDim2.new(1,0,1,0); hf.Parent=hb
 
 local tg=Instance.new("TextLabel")
-tg.BackgroundTransparency=1; tg.Size=UDim2.new(1,0,0,13); tg.Position=UDim2.fromOffset(0,36)
+tg.BackgroundTransparency=1; tg.Size=UDim2.new(1,0,0,13); tg.Position=UDim2.fromOffset(0,38)
 tg.Font=Enum.Font.GothamBold; tg.TextSize=10; tg.TextColor3=Color3.fromRGB(255,110,110)
 tg.TextStrokeTransparency=0.3; tg.Text=""; tg.Parent=bb
 
@@ -372,6 +398,12 @@ end
 local role=getRole(pl)
 local dist=(root.Position-Camera.CFrame.Position).Magnitude
 local hunted=(cfg.reveal and role=="Murderer")
+if cfg.only_murderer and role~="Murderer" and not hunted then
+if t.bill then t.bill.Enabled=false end
+if t.hl then t.hl.Enabled=false end
+clearDrawing(t)
+return
+end
 local showBill = cfg.name or cfg.role or cfg.dist or cfg.hp or hunted
 
 if dist>cfg.maxdist and not hunted then
@@ -381,15 +413,17 @@ clearDrawing(t)
 return
 end
 
-local col = cfg.byrole and roleColor(role) or cfg.color
-if hunted then col=Color3.fromRGB(255,55,55) end
+local col = hunted and cfg.col_murderer or espColor(role)
+local tr = espTrans()
 
 if showBill then
 local bb=billboardFor(t,ch)
 if bb then
 bb.Enabled=true
+bb.MaxDistance=cfg.maxdist*4
 if t.nameL then
 t.nameL.Visible=(cfg.name or cfg.role or hunted)
+t.nameL.TextSize=cfg.text_size or 12
 if hunted then
 t.nameL.Text=pl.Name.."  ASSASSINO"
 elseif cfg.name and cfg.role then
@@ -402,16 +436,21 @@ else
 t.nameL.Text=pl.Name.."  ASSASSINO"
 end
 t.nameL.TextColor3=col
+t.nameL.TextTransparency=tr
+t.nameL.TextStrokeTransparency=math.min(1,tr+0.3)
 end
 if t.distL then
 t.distL.Visible=cfg.dist
+t.distL.TextSize=math.max(8,(cfg.text_size or 12)-2)
 t.distL.Text=string.format("%dm",math.floor(dist/3))
+t.distL.TextTransparency=tr
 end
 if t.hpb then
 t.hpb.Visible=cfg.hp
 local f=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
 t.hpf.Size=UDim2.new(f,0,1,0)
 t.hpf.BackgroundColor3=Color3.fromRGB(255*(1-f),255*f,80)
+t.hpb.BackgroundTransparency=math.min(1,tr+0.25)
 end
 if t.tag then t.tag.Text=hunted and "PERIGO" or "" end
 STAT.bill=STAT.bill+1
@@ -426,10 +465,11 @@ if t.hl then t.hl:Destroy() end
 t.hl=Instance.new("Highlight")
 t.hl.Parent=ch
 t.hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
-t.hl.FillTransparency=0.6
-t.hl.OutlineTransparency=0
 end
-t.hl.FillColor=col; t.hl.OutlineColor=col; t.hl.Enabled=true
+t.hl.FillColor=col; t.hl.OutlineColor=col
+t.hl.FillTransparency=math.clamp((cfg.cham_alpha or 60)/100,0,1)
+t.hl.OutlineTransparency=cfg.cham_outline and 0 or 1
+t.hl.Enabled=true
 elseif t.hl then
 t.hl.Enabled=false
 end
@@ -437,10 +477,11 @@ end
 if t.boxAlt and HAS_DRAWING then t.boxAlt.Visible=false end
 if not HAS_DRAWING then
 if t.boxAlt then
-local wantBox=(cfg.box=="caixa" or cfg.box=="3d" or cfg.box=="cantos" or hunted)
+local wantBox=(cfg.box~="none" or hunted)
 if wantBox and showBill and t.bill then
 t.boxAlt.Visible=true
 t.boxAltStroke.Color=col
+t.boxAltStroke.Transparency=tr
 t.boxAltStroke.Thickness=math.max(cfg.thickness,1)
 else
 t.boxAlt.Visible=false
@@ -468,12 +509,26 @@ end
 if not any then return end
 local W,H=maxx-minx,maxy-miny
 
+if cfg.boxfill then
+if not t.boxFill then t.boxFill=Drawing.new("Square") end
+t.boxFill.Position=Vector2.new(minx,miny)
+t.boxFill.Size=Vector2.new(W,H)
+t.boxFill.Color=col
+t.boxFill.Filled=true
+t.boxFill.Transparency=math.clamp((cfg.boxfill_alpha or 80)/100,0,1)
+t.boxFill.Thickness=0
+t.boxFill.Visible=true
+elseif t.boxFill then
+t.boxFill.Visible=false
+end
+
 if cfg.box~="none" or hunted then
 if not t.box then t.box=Drawing.new("Square") end
 t.box.Position=Vector2.new(minx,miny)
 t.box.Size=Vector2.new(W,H)
 t.box.Color=col
 t.box.Thickness=hunted and 3 or cfg.thickness
+t.box.Transparency=tr
 t.box.Filled=false
 if t.corners then
 for _,l in ipairs(t.corners) do l.Visible=false end
@@ -492,7 +547,7 @@ for i,s in ipairs(segs) do
 if not t.corners[i] then t.corners[i]=Drawing.new("Line") end
 local l=t.corners[i]
 l.From=Vector2.new(s[1],s[2]); l.To=Vector2.new(s[3],s[4])
-l.Color=col; l.Thickness=cfg.thickness; l.Visible=true
+l.Color=col; l.Thickness=cfg.thickness; l.Transparency=tr; l.Visible=true
 end
 else
 t.box.Visible=true
@@ -507,11 +562,13 @@ local a,b=pt[e[1]],pt[e[2]]
 local l=t.edges[i]
 if a.on and b.on then
 l.From=Vector2.new(a.x,a.y); l.To=Vector2.new(b.x,b.y)
-l.Color=col; l.Thickness=cfg.thickness; l.Visible=true
+l.Color=col; l.Thickness=cfg.thickness; l.Transparency=tr; l.Visible=true
 else
 l.Visible=false
 end
 end
+else
+for _,l in ipairs(t.edges) do l.Visible=false end
 end
 
 if cfg.skeleton then
@@ -525,30 +582,48 @@ local ax,ay,av=w2s(a.Position)
 local cx,cy,cv=w2s(c.Position)
 if av and cv then
 l.From=Vector2.new(ax,ay); l.To=Vector2.new(cx,cy)
-l.Color=col; l.Thickness=cfg.thickness+0.5; l.Visible=true
+l.Color=col; l.Thickness=cfg.skel_thick or cfg.thickness
+l.Transparency=tr; l.Visible=true
 else l.Visible=false end
 else l.Visible=false end
 end
+else
+for _,l in ipairs(t.skel) do l.Visible=false end
 end
 
 if cfg.dot then
 if not t.dot then t.dot=Drawing.new("Circle") end
 local head=partOf(ch,"Head")
 local hx,hy,hv=w2s(head.Position)
-t.dot.Position=Vector2.new(hx,hy); t.dot.Radius=4
-t.dot.Thickness=1; t.dot.Color=col; t.dot.Filled=true; t.dot.Visible=hv
+t.dot.Position=Vector2.new(hx,hy)
+t.dot.Radius=cfg.dot_size or 4
+t.dot.Thickness=1; t.dot.Color=col
+t.dot.Transparency=tr; t.dot.Filled=true; t.dot.Visible=hv
+elseif t.dot then
+t.dot.Visible=false
 end
 
 if cfg.spline then
 if not t.spline then t.spline=Drawing.new("Line") end
-t.spline.From=Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y)
+local sx,sy=Camera.ViewportSize.X/2,Camera.ViewportSize.Y
+if cfg.spline_origin=="centro" then sy=Camera.ViewportSize.Y/2
+elseif cfg.spline_origin=="topo" then sy=0 end
+t.spline.From=Vector2.new(sx,sy)
 t.spline.To=Vector2.new((minx+maxx)/2,maxy)
-t.spline.Color=col; t.spline.Thickness=cfg.thickness; t.spline.Visible=true
+t.spline.Color=col; t.spline.Thickness=cfg.spline_thick or cfg.thickness
+t.spline.Transparency=tr; t.spline.Visible=true
+elseif t.spline then
+t.spline.Visible=false
 end
 end
 
-RunService.RenderStepped:Connect(function()
+local espAcc=0
+RunService.RenderStepped:Connect(function(dt)
 if not running then return end
+espAcc=espAcc+(dt or 0)
+local hz=cfg.esp_hz or 0
+if hz>0 and espAcc<1/hz then return end
+espAcc=0
 local okk,e=pcall(function()
 Camera=Workspace.CurrentCamera
 STAT.targets=0; STAT.bill=0; STAT.box=0
@@ -568,7 +643,6 @@ end
 end)
 if not okk then STAT.err=tostring(e) end
 end)
-
 -- ================================ MOVIMENTO
 local flyBV=nil
 local flyUp,flyDown=false,false
@@ -997,7 +1071,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.1"
+local VERSION="6.2"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/lunar_mm2.lua"
 local pendingUpdate=nil
 
@@ -2527,58 +2601,119 @@ end
 
 -- ========== ESP
 do
+local function c2hex(c)
+return string.format("%02X%02X%02X",math.floor(c.R*255),math.floor(c.G*255),math.floor(c.B*255))
+end
+local function hex2c(h)
+h=tostring(h):gsub("#",""):gsub("%s","")
+if #h==3 then h=h:sub(1,1)..h:sub(1,1)..h:sub(2,2)..h:sub(2,2)..h:sub(3,3)..h:sub(3,3) end
+if #h~=6 then return nil end
+local r=tonumber(h:sub(1,2),16); local g=tonumber(h:sub(3,4),16); local b=tonumber(h:sub(5,6),16)
+if not (r and g and b) then return nil end
+return Color3.fromRGB(r,g,b)
+end
+local PRESETS={{255,60,60},{70,140,255},{90,220,130},{255,215,70},{190,120,255},{240,240,245}}
+local function colorRow(page,label,key)
+local row=card(page,96)
+local l=Instance.new("TextLabel")
+l.BackgroundTransparency=1
+l.Size=UDim2.new(1,0,0,16)
+l.Position=UDim2.fromOffset(12,4)
+l.Font=Enum.Font.Gotham
+l.TextSize=11
+l.TextColor3=THEME.text
+l.TextXAlignment=Enum.TextXAlignment.Left
+regText(l,label)
+l.Parent=row
+local sw=Instance.new("Frame")
+sw.Size=UDim2.fromOffset(26,26)
+sw.Position=UDim2.new(1,-38,0,20)
+sw.BackgroundColor3=cfg[key]
+sw.BorderSizePixel=0
+sw.Parent=row
+corner(sw,6)
+local sws=Instance.new("UIStroke")
+sws.Color=THEME.line; sws.Thickness=1; sws.Parent=sw
+local tb=Instance.new("TextBox")
+tb.Size=UDim2.new(1,-70,0,22)
+tb.Position=UDim2.fromOffset(12,22)
+tb.BackgroundColor3=Color3.fromRGB(20,22,28)
+tb.BorderSizePixel=0
+tb.Font=Enum.Font.Code
+tb.TextSize=11
+tb.TextColor3=THEME.text
+tb.TextXAlignment=Enum.TextXAlignment.Left
+tb.ClearTextOnFocus=false
+tb.Text="# "..c2hex(cfg[key])
+tb.Parent=row
+corner(tb,6)
+local function apply(c)
+cfg[key]=c
+sw.BackgroundColor3=c
+tb.Text="# "..c2hex(c)
+end
+tb.FocusLost:Connect(function()
+local c=hex2c(tb.Text)
+if c then apply(c) log(label..": #"..c2hex(c)) else tb.Text="# "..c2hex(cfg[key]) log(label..": hex invalido") end
+end)
+local px=12
+for i,p in ipairs(PRESETS) do
+local b=Instance.new("TextButton")
+b.Size=UDim2.fromOffset(28,20)
+b.Position=UDim2.fromOffset(px,68)
+b.BackgroundColor3=Color3.fromRGB(p[1],p[2],p[3])
+b.BorderSizePixel=0
+b.Text=""
+b.Parent=row
+corner(b,5)
+b.Activated:Connect(function() apply(Color3.fromRGB(p[1],p[2],p[3])) end)
+px=px+31
+end
+end
+
 local pgE=newPage("ESP")
-section(pgE,"NOMES")
+section(pgE,"GERAL")
 toggle(pgE,"Nome","name")
 toggle(pgE,"Role","role")
 toggle(pgE,"Distancia","dist")
 toggle(pgE,"HP Bar","hp")
+slider(pgE,"Alcance (m)","maxdist",200,4000,100)
+toggle(pgE,"So assassino","only_murderer")
+slider(pgE,"Taxa (hz, 0=max)","esp_hz",0,120,15)
+slider(pgE,"Tamanho do texto","text_size",8,20,1)
+
 section(pgE,"CAIXA")
-local boxLbl=Instance.new("TextLabel")
-boxLbl.Size=UDim2.new(1,0,0,14)
-boxLbl.BackgroundTransparency=1
-boxLbl.Font=Enum.Font.Gotham
-boxLbl.TextSize=10
-boxLbl.TextColor3=THEME.sub
-boxLbl.TextXAlignment=Enum.TextXAlignment.Left
-boxLbl.Text="  atual: "..cfg.box
-boxLbl.Parent=pgE
-local boxRow=Instance.new("Frame")
-boxRow.Size=UDim2.new(1,0,0,30)
-boxRow.BackgroundTransparency=1
-boxRow.Parent=pgE
-local bx=0
-for _,m in ipairs({{"none","Off"},{"corpo","Corpo"},{"cantos","Cantos"},{"3d","3D"}}) do
-local b=Instance.new("TextButton")
-b.Size=UDim2.fromOffset(74,28)
-b.Position=UDim2.fromOffset(bx,0)
-b.BackgroundColor3=Color3.fromRGB(39,45,59)
-b.BorderSizePixel=0
-b.Text=m[2]
-b.Font=Enum.Font.GothamBold
-b.TextSize=10
-b.TextColor3=THEME.text
-b.Parent=boxRow
-corner(b,7)
-b.Activated:Connect(function()
-cfg.box=m[1]
-boxLbl.Text="  atual: "..m[1]
-log("caixa: "..m[1])
-end)
-bx=bx+78
-end
-section(pgE,"LINHAS")
+seg(pgE,"Modo da caixa","box",{{"none","Off"},{"corpo","Corpo"},{"cantos","Cantos"},{"3d","3D"}})
+slider(pgE,"Espessura","thickness",1,5,1)
+toggle(pgE,"Preencher caixa","boxfill")
+slider(pgE,"Alpha do fundo","boxfill_alpha",0,100,10)
+
+section(pgE,"ESQUELETO")
 toggle(pgE,"Esqueleto","skeleton")
+slider(pgE,"Espessura osso","skel_thick",1,4,1)
+
+section(pgE,"RASTRO / PONTO")
 toggle(pgE,"Snapline","spline")
+seg(pgE,"Origem do rastro","spline_origin",{{"baixo","Baixo"},{"centro","Centro"},{"topo","Topo"}})
+slider(pgE,"Espessura rastro","spline_thick",1,4,1)
 toggle(pgE,"Ponto na cabeca","dot")
-section(pgE,"CORPO")
+slider(pgE,"Tamanho do ponto","dot_size",1,10,1)
+
+section(pgE,"CHAMS")
 toggle(pgE,"Chams","chams")
+slider(pgE,"Transparencia chams","cham_alpha",0,100,10)
+toggle(pgE,"Contorno chams","cham_outline")
+
+section(pgE,"CORES")
 toggle(pgE,"Cor por role","byrole")
+colorRow(pgE,"Assassino","col_murderer")
+colorRow(pgE,"Xerife","col_sheriff")
+colorRow(pgE,"Inocente","col_innocent")
+colorRow(pgE,"Cor unica","color")
+
 section(pgE,"PERIGO")
 toggle(pgE,"Revelar assassino","reveal")
-section(pgE,"AJUSTE")
-slider(pgE,"Distancia maxima","maxdist",200,4000,100)
-slider(pgE,"Espessura","thickness",1,5,1)
+
 section(pgE,"STATUS")
 button(pgE,"Diagnostico ESP",function() espDebug() end)
 statL=Instance.new("TextLabel")
@@ -2594,29 +2729,8 @@ statL.TextYAlignment=Enum.TextYAlignment.Top
 statL.Text="..."
 statL.Parent=pgE
 corner(statL,8)
-button(pgE,"TESTE: renderiza NIGHT OK",function()
-local ch=myChar()
-local head=ch and partOf(ch,"Head")
-if not head then log("sem head") return end
-local bb=Instance.new("BillboardGui")
-bb.Size=UDim2.fromOffset(200,40)
-bb.Adornee=head
-bb.StudsOffsetWorldSpace=Vector3.new(0,2,0)
-bb.AlwaysOnTop=true
-bb.Parent=espGui
-local l=Instance.new("TextLabel")
-l.BackgroundTransparency=1
-l.Size=UDim2.new(1,0,1,0)
-l.Font=Enum.Font.GothamBlack
-l.TextSize=16
-l.TextColor3=Color3.fromRGB(120,255,160)
-l.Text="NIGHT OK"
-l.Parent=bb
-log("teste criado")
-task.delay(6,function() bb:Destroy() end)
-end,Color3.fromRGB(50,72,52))
-
 end
+
 -- ========== MOV
 do
 local pgM=newPage("MOV")

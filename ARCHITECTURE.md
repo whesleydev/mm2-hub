@@ -37,6 +37,18 @@ das partes (concatenação pura, sem bundler), então todo `local` continua no m
 - `LASTAIM` = posição da cabeça do alvo atual, usada pelo hook de silent.
 - Nenhum efeito colateral em callback de criação (Fluent dispara `Default` no boot).
 
+## ESP (aba Alvos)
+
+`cfg` keys: `name role dist hp` (billboard), `box` (none/corpo/cantos/3d), `thickness`,
+`boxfill boxfill_alpha`, `skeleton skel_thick`, `spline spline_origin spline_thick`,
+`dot dot_size`, `chams cham_alpha cham_outline`, `maxdist`, `only_murderer`, `esp_hz`,
+`text_size`, `esp_trans`, `byrole`, `col_murderer col_sheriff col_innocent color`.
+
+- Cor por role: `espColor(role)`; assassino revelado sempre usa `col_murderer`.
+- `esp_trans` vira `Drawing.Transparency` (0-100 → 0-1) em todas as primitivas.
+- Sem `Drawing`: caixa/texto via BillboardGui + UIStroke (`boxAlt`).
+- `esp_hz>0` limita o redraw (throttle por `dt` acumulado).
+
 ## Update
 
 - `VERSION` em `src/77_update.lua` é a fonte de verdade; `_G.NIGHT_VERSION` espelha.
