@@ -21,64 +21,362 @@ local ok, err = pcall(function()
     local function get_role(pl) local ch=pl.Character; if not ch then return "Innocent" end; local function has(n) for _,c in ipairs({ch,pl:FindFirstChild("Backpack")}) do if c then for _,o in ipairs(c:GetChildren()) do if o:IsA("Tool") and o.Name:lower():find(n) then return true end end end end return false end; if has("knife") then return "Murderer" end; if has("gun") or has("revolver") then return "Sheriff" end; return "Innocent" end
     local function part_of(ch,names) for _,n in ipairs(names) do local p=ch:FindFirstChild(n); if p then return p end end return nil end
 
-    -- ===== ESP por GUI (coordenada real da tela, sem Drawing) =====
-    local espGui=Instance.new("ScreenGui"); espGui.Name="LunarESP"; espGui.IgnoreGuiInset=false; espGui.ResetOnSpawn=false; espGui.DisplayOrder=2
+    -- ===== ESP (GUI, sem Drawing) — v2 =====
+    local espGui=Instance.new("ScreenGui")
+    espGui.Name="LunarESP"; espGui.IgnoreGuiInset=false; espGui.ResetOnSpawn=false; espGui.DisplayOrder=2
     local epok=pcall(function() espGui.Parent=LP:WaitForChild("PlayerGui") end)
     if not epok or not espGui.Parent then pcall(function() espGui.Parent=gethui and gethui() or game:GetService("CoreGui") end) end
 
     local pool={}
-    local function PP(pl) local t=pool[pl]; if not t then t={bars={},joints={},box=nil,boxstroke=nil,dot=nil,dotc=nil,name=nil,hpbg=nil,hpfg=nil,hl=nil}; pool[pl]=t end return t end
-    local function bar(t,i) if not t.bars[i] then local f=Instance.new("Frame"); f.BorderSizePixel=0; f.AnchorPoint=Vector2.new(0.5,0.5); f.BackgroundColor3=Color3.new(1,1,1); f.Visible=false; f.Parent=espGui; local uc=Instance.new("UICorner"); uc.CornerRadius=UDim.new(1,0); uc.Parent=f; t.bars[i]=f end return t.bars[i] end
-    local function joint(t,i) if not t.joints[i] then local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(4,4); f.AnchorPoint=Vector2.new(0.5,0.5); f.BorderSizePixel=0; f.BackgroundColor3=Color3.new(1,1,1); f.Visible=false; f.Parent=espGui; local uc=Instance.new("UICorner"); uc.CornerRadius=UDim.new(1,0); uc.Parent=f; t.joints[i]=f end return t.joints[i] end
-    local function setbar(f,x1,y1,x2,y2,color,th) local dx,dy=x2-x1,y2-y1; local len=math.sqrt(dx*dx+dy*dy); if len<0.5 then f.Visible=false; return end; f.Position=UDim2.fromOffset((x1+x2)/2,(y1+y2)/2); f.Size=UDim2.fromOffset(len,th); f.Rotation=math.deg(math.atan2(dy,dx)); f.BackgroundColor3=color; f.Visible=true end
-    local function ensure_box(t) if not t.box then local f=Instance.new("Frame"); f.BackgroundTransparency=1; f.BorderSizePixel=0; f.Parent=espGui; t.box=f; local s=Instance.new("UIStroke"); s.Thickness=1.5; s.Parent=f; t.boxstroke=s end end
-    local function ensure_dot(t) if not t.dot then local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(7,7); f.AnchorPoint=Vector2.new(0.5,0.5); f.BorderSizePixel=0; f.Parent=espGui; local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(1,0); c.Parent=f; t.dot=f end end
-    local function ensure_name(t) if not t.name then local l=Instance.new("TextLabel"); l.BackgroundTransparency=1; l.Size=UDim2.new(0,200,0,16); l.AnchorPoint=Vector2.new(0.5,0.5); l.Font=Enum.Font.GothamBold; l.TextSize=13; l.TextColor3=Color3.new(1,1,1); l.TextStrokeTransparency=0.3; l.Text=""; l.Parent=espGui; t.name=l end end
-    local function ensure_hp(t) if not t.hpbg then local a=Instance.new("Frame"); a.BorderSizePixel=0; a.BackgroundColor3=Color3.fromRGB(20,20,20); a.Parent=espGui; t.hpbg=a; local b=Instance.new("Frame"); b.BorderSizePixel=0; b.Parent=espGui; t.hpfg=b end end
-    local function hide_all(t) for _,f in ipairs(t.bars) do f.Visible=false end; for _,f in ipairs(t.joints) do f.Visible=false end; if t.box then t.box.Visible=false end; if t.dot then t.dot.Visible=false end; if t.name then t.name.Visible=false end; if t.hpbg then t.hpbg.Visible=false end; if t.hpfg then t.hpfg.Visible=false end end
-    local function destroy_pool(t) for _,f in ipairs(t.bars) do if f then f:Destroy() end end; for _,f in ipairs(t.joints) do if f then f:Destroy() end end; for _,k in ipairs({"box","dot","name","hpbg","hpfg"}) do if t[k] then t[k]:Destroy() end end; if t.hl then t.hl:Destroy() end end
 
-    local function project_box(ch)
-        local cf,size=ch:GetBoundingBox(); local hx,hy,hz=size.X/2,size.Y/2,size.Z/2
-        local sg={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}}
-        local pts,minx,maxx,miny,maxy,allf={},math.huge,-math.huge,math.huge,-math.huge,true
-        for i,s in ipairs(sg) do local w=(cf*CFrame.new(s[1]*hx,s[2]*hy,s[3]*hz)).Position; local sp,on=Camera:WorldToViewportPoint(w); local vis=(on and sp.Z>0); pts[i]={x=sp.X,y=sp.Y,on=vis}; if not vis then allf=false else minx=math.min(minx,sp.X); maxx=math.max(maxx,sp.X); miny=math.min(miny,sp.Y); maxy=math.max(maxy,sp.Y) end end
-        return pts,minx,maxx,miny,maxy,allf
+    local R6_BONES={
+        {{"Head"},{"Torso"}},
+        {{"Torso"},{"Left Arm"}},
+        {{"Torso"},{"Right Arm"}},
+        {{"Torso"},{"Left Leg"}},
+        {{"Torso"},{"Right Leg"}},
+    }
+    local R15_BONES={
+        {{"Head"},{"UpperTorso"}},
+        {{"UpperTorso"},{"LowerTorso"}},
+        {{"UpperTorso"},{"LeftUpperArm"}},{{"LeftUpperArm"},{"LeftLowerArm"}},{{"LeftLowerArm"},{"LeftHand"}},
+        {{"UpperTorso"},{"RightUpperArm"}},{{"RightUpperArm"},{"RightLowerArm"}},{{"RightLowerArm"},{"RightHand"}},
+        {{"LowerTorso"},{"LeftUpperLeg"}},{{"LeftUpperLeg"},{"LeftLowerLeg"}},{{"LeftLowerLeg"},{"LeftFoot"}},
+        {{"LowerTorso"},{"RightUpperLeg"}},{{"RightUpperLeg"},{"RightLowerLeg"}},{{"RightLowerLeg"},{"RightFoot"}},
+    }
+    local MAX_BONES=#R15_BONES
+
+    local function PP(pl)
+        local t=pool[pl]
+        if not t then
+            t={lines={},corners={},edges={},joints={},box=nil,boxstroke=nil,dot=nil,name=nil,hpbg=nil,hpfg=nil,hl=nil}
+            pool[pl]=t
+        end
+        return t
     end
-    local BONES={ {{"Head"},{"UpperTorso","Torso"}},{{"UpperTorso"},{"LowerTorso","Torso"}},{{"UpperTorso","Torso"},{"LeftUpperArm","Left Arm"}},{{"LeftUpperArm","Left Arm"},{"LeftLowerArm","Left Arm"}},{{"LeftLowerArm","Left Arm"},{"LeftHand","Left Arm"}},{{"UpperTorso","Torso"},{"RightUpperArm","Right Arm"}},{{"RightUpperArm","Right Arm"},{"RightLowerArm","Right Arm"}},{{"RightLowerArm","Right Arm"},{"RightHand","Right Arm"}},{{"LowerTorso","Torso"},{"LeftUpperLeg","Left Leg"}},{{"LeftUpperLeg","Left Leg"},{"LeftLowerLeg","Left Leg"}},{{"LeftLowerLeg","Left Leg"},{"LeftFoot","Left Leg"}},{{"LowerTorso","Torso"},{"RightUpperLeg","Right Leg"}},{{"RightUpperLeg","Right Leg"},{"RightLowerLeg","Right Leg"}},{{"RightLowerLeg","Right Leg"},{"RightFoot","Right Leg"}} }
+
+    local function mkline(t,i)
+        if not t.lines[i] then
+            local f=Instance.new("Frame")
+            f.BorderSizePixel=0; f.AnchorPoint=Vector2.new(0.5,0.5)
+            f.BackgroundColor3=Color3.new(1,1,1); f.Visible=false; f.Parent=espGui
+            t.lines[i]=f
+        end
+        return t.lines[i]
+    end
+    local function mkcorner(t,i)
+        if not t.corners[i] then
+            local f=Instance.new("Frame")
+            f.BorderSizePixel=0; f.AnchorPoint=Vector2.new(0.5,0.5)
+            f.BackgroundColor3=Color3.new(1,1,1); f.Visible=false; f.Parent=espGui
+            t.corners[i]=f
+        end
+        return t.corners[i]
+    end
+    local function mkedge(t,i)
+        if not t.edges[i] then
+            local f=Instance.new("Frame")
+            f.BorderSizePixel=0; f.AnchorPoint=Vector2.new(0.5,0.5)
+            f.BackgroundColor3=Color3.new(1,1,1); f.Visible=false; f.Parent=espGui
+            t.edges[i]=f
+        end
+        return t.edges[i]
+    end
+    local function mkjoint(t,i)
+        if not t.joints[i] then
+            local f=Instance.new("Frame")
+            f.Size=UDim2.fromOffset(4,4); f.AnchorPoint=Vector2.new(0.5,0.5)
+            f.BorderSizePixel=0; f.BackgroundColor3=Color3.new(1,1,1); f.Visible=false; f.Parent=espGui
+            local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(1,0); c.Parent=f
+            t.joints[i]=f
+        end
+        return t.joints[i]
+    end
+
+    local function seg(f,x1,y1,x2,y2,color,th)
+        local dx,dy=x2-x1,y2-y1
+        local len=math.sqrt(dx*dx+dy*dy)
+        if len<0.5 then f.Visible=false; return end
+        f.Position=UDim2.fromOffset((x1+x2)/2,(y1+y2)/2)
+        f.Size=UDim2.fromOffset(len,th or 1)
+        f.Rotation=math.deg(math.atan2(dy,dx))
+        f.BackgroundColor3=color
+        f.Visible=true
+    end
+
+    local function ensure_box(t)
+        if not t.box then
+            local f=Instance.new("Frame")
+            f.BackgroundTransparency=1; f.BorderSizePixel=0; f.Parent=espGui
+            local s=Instance.new("UIStroke"); s.Thickness=1.5; s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; s.Parent=f
+            t.box=f; t.boxstroke=s
+        end
+    end
+    local function ensure_dot(t)
+        if not t.dot then
+            local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(7,7); f.AnchorPoint=Vector2.new(0.5,0.5)
+            f.BorderSizePixel=0; f.Parent=espGui
+            local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(1,0); c.Parent=f
+            t.dot=f
+        end
+    end
+    local function ensure_name(t)
+        if not t.name then
+            local l=Instance.new("TextLabel")
+            l.BackgroundTransparency=1; l.Size=UDim2.new(0,240,0,16); l.AnchorPoint=Vector2.new(0.5,0.5)
+            l.Font=Enum.Font.GothamBold; l.TextSize=13; l.TextColor3=Color3.new(1,1,1)
+            l.TextStrokeTransparency=0.35; l.Text=""; l.Parent=espGui
+            t.name=l
+        end
+    end
+    local function ensure_hp(t)
+        if not t.hpbg then
+            local a=Instance.new("Frame"); a.BorderSizePixel=0; a.BackgroundColor3=Color3.fromRGB(20,20,20); a.Parent=espGui
+            local b=Instance.new("Frame"); b.BorderSizePixel=0; b.Parent=espGui
+            t.hpbg=a; t.hpfg=b
+        end
+    end
+
+    local function hide_all(t)
+        for _,f in ipairs(t.lines) do f.Visible=false end
+        for _,f in ipairs(t.corners) do f.Visible=false end
+        for _,f in ipairs(t.edges) do f.Visible=false end
+        for _,f in ipairs(t.joints) do f.Visible=false end
+        if t.box then t.box.Visible=false end
+        if t.dot then t.dot.Visible=false end
+        if t.name then t.name.Visible=false end
+        if t.hpbg then t.hpbg.Visible=false end
+        if t.hpfg then t.hpfg.Visible=false end
+    end
+
+    local function destroy_pool(t)
+        for _,f in ipairs(t.lines) do if f then f:Destroy() end end
+        for _,f in ipairs(t.corners) do if f then f:Destroy() end end
+        for _,f in ipairs(t.edges) do if f then f:Destroy() end end
+        for _,f in ipairs(t.joints) do if f then f:Destroy() end end
+        for _,k in ipairs({"box","dot","name","hpbg","hpfg"}) do if t[k] then t[k]:Destroy() end end
+        if t.hl then t.hl:Destroy() end
+    end
+
+    local function clear_esp()
+        for pl,t in pairs(pool) do destroy_pool(t); pool[pl]=nil end
+    end
+
+    -- caixa apertada: so o corpo, sem acessorio
+    local BODY_R6={"Head","Torso","Left Arm","Right Arm","Left Leg","Right Leg"}
+    local BODY_R15={"Head","UpperTorso","LowerTorso","LeftUpperArm","LeftLowerArm","LeftHand",
+                    "RightUpperArm","RightLowerArm","RightHand","LeftUpperLeg","LeftLowerLeg","LeftFoot",
+                    "RightUpperLeg","RightLowerLeg","RightFoot"}
+
+    local function body_limits(ch)
+        local list = ch:FindFirstChild("UpperTorso") and BODY_R15 or BODY_R6
+        local minx,miny,minz=math.huge,math.huge,math.huge
+        local maxx,maxy,maxz=-math.huge,-math.huge,-math.huge
+        local found=false
+        for _,nm in ipairs(list) do
+            local p=ch:FindFirstChild(nm)
+            if p and p:IsA("BasePart") then
+                found=true
+                local h=p.Size/2
+                for _,sx in ipairs({-1,1}) do for _,sy in ipairs({-1,1}) do for _,sz in ipairs({-1,1}) do
+                    local w=(p.CFrame*Vector3.new(sx*h.X,sy*h.Y,sz*h.Z)).Position
+                    minx=math.min(minx,w.X); maxx=math.max(maxx,w.X)
+                    miny=math.min(miny,w.Y); maxy=math.max(maxy,w.Y)
+                    minz=math.min(minz,w.Z); maxz=math.max(maxz,w.Z)
+                end end end
+            end
+        end
+        if not found then return nil end
+        return Vector3.new(minx,miny,minz), Vector3.new(maxx,maxy,maxz)
+    end
+
+    local CORNERS={{-1,-1,-1},{1,-1,-1},{1,1,-1},{-1,1,-1},{-1,-1,1},{1,-1,1},{1,1,1},{-1,1,1}}
+    local EDGES={{1,2},{2,3},{3,4},{4,1},{5,6},{6,7},{7,8},{8,5},{1,5},{2,6},{3,7},{4,8}}
+
+    local function w2s(p)
+        local sp,on=Camera:WorldToViewportPoint(p)
+        return sp.X,sp.Y,on and sp.Z>0
+    end
 
     local function draw_player(pl)
-        local t=PP(pl); hide_all(t); local ch=pl.Character
+        local t=PP(pl)
+        hide_all(t)
+        local ch=pl.Character
         local function off() if t.hl then t.hl.Enabled=false end end
-        if not ch or pl==LP then off(); return end
-        local hum=ch:FindFirstChildOfClass("Humanoid"); local root=ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso")
+        if pl==LP or not ch then off(); return end
+        local hum=ch:FindFirstChildOfClass("Humanoid")
+        local root=ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso")
         if not hum or not root or hum.Health<=0 then off(); return end
-        if (root.Position-Camera.CFrame.Position).Magnitude>C.max_dist then off(); return end
-        local pts,a,b,c,d,front=project_box(ch); if not front then off(); return end
-        local ox,oy=C.ox,C.oy; local minx,maxx,miny,maxy=a+ox,b+ox,c+oy,d+oy
-        if maxx<0 or minx>Camera.ViewportSize.X or maxy<0 or miny>Camera.ViewportSize.Y then off(); return end
-        local role=get_role(pl); local col=C.role_on and (role_color[role] or C.esp_color) or C.esp_color
-        local head=part_of(ch,{"Head"})
-        if C.box2d then ensure_box(t); t.box.Position=UDim2.fromOffset(minx,miny); t.box.Size=UDim2.fromOffset(maxx-minx,maxy-miny); t.boxstroke.Color=col; t.box.Visible=true end
-        if C.corners then local w,h=maxx-minx,maxy-miny; local L=math.min(w,h)*0.22; local seg={{minx,miny,minx+L,miny},{minx,miny,minx,miny+L},{maxx,miny,maxx-L,miny},{maxx,miny,maxx,miny+L},{minx,maxy,minx+L,maxy},{minx,maxy,minx,maxy-L},{maxx,maxy,maxx-L,maxy},{maxx,maxy,maxx,maxy-L}}; for i,sg in ipairs(seg) do setbar(bar(t,2+i),sg[1],sg[2],sg[3],sg[4],col,2) end end
-        if C.box3d then local e={{1,2},{2,3},{3,4},{4,1},{5,6},{6,7},{7,8},{8,5},{1,5},{2,6},{3,7},{4,8}}; for i,pair in ipairs(e) do local pa,pb=pts[pair[1]],pts[pair[2]]; if pa.on and pb.on then setbar(bar(t,20+i),pa.x+ox,pa.y+oy,pb.x+ox,pb.y+oy,col,1) else bar(t,20+i).Visible=false end end end
-        if C.skeleton then local i=40; local pmap={}; for _,bn in ipairs(BONES) do local aa=part_of(ch,bn[1]); local bb=part_of(ch,bn[2]); if aa and bb and aa~=bb then local pa=Camera:WorldToViewportPoint(aa.Position); local pb=Camera:WorldToViewportPoint(bb.Position); if pa.Z>0 and pb.Z>0 then setbar(bar(t,i),pa.X+ox,pa.Y+oy,pb.X+ox,pb.Y+oy,col,2); pmap[aa]=pa; pmap[bb]=pb end i=i+1 end end; local ji=0; for _,sp in pairs(pmap) do ji=ji+1; local f=joint(t,ji); f.Position=UDim2.fromOffset(sp.X+ox,sp.Y+oy); f.BackgroundColor3=col; f.Visible=true end end
-        if C.snapline then setbar(bar(t,1),Camera.ViewportSize.X/2,Camera.ViewportSize.Y,(minx+maxx)/2,maxy,col,1) end
-        if C.dot and head then local hp=Camera:WorldToViewportPoint(head.Position); if hp.Z>0 then ensure_dot(t); t.dot.Position=UDim2.fromOffset(hp.X+ox,hp.Y+oy); t.dot.BackgroundColor3=col; t.dot.Visible=true end end
-        if C.name then ensure_name(t); t.name.Position=UDim2.fromOffset((minx+maxx)/2,miny-18); t.name.Text=pl.Name.." ["..role.."]"; t.name.TextColor3=col; t.name.Visible=true end
-        if C.health then ensure_hp(t); local f=math.clamp(hum.Health/hum.MaxHealth,0,1); local bx,by=minx-8,miny; local bw,bh=3,(maxy-miny); t.hpbg.Position=UDim2.fromOffset(bx,by); t.hpbg.Size=UDim2.fromOffset(bw,bh); t.hpbg.Visible=true; t.hpfg.Position=UDim2.fromOffset(bx,by+bh*(1-f)); t.hpfg.Size=UDim2.fromOffset(bw,bh*f); t.hpfg.BackgroundColor3=Color3.fromRGB(255*(1-f),255*f,60); t.hpfg.Visible=true end
-        if C.chams then if not t.hl or t.hl.Parent~=ch then if t.hl then t.hl:Destroy() end; t.hl=Instance.new("Highlight"); t.hl.Parent=ch; t.hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop; t.hl.FillTransparency=0.5; t.hl.OutlineTransparency=0 end; t.hl.FillColor=col; t.hl.OutlineColor=col; t.hl.Enabled=true elseif t.hl then t.hl.Enabled=false end
-        if C.reveal and role=="Murderer" then setbar(bar(t,5),Camera.ViewportSize.X/2,Camera.ViewportSize.Y,(minx+maxx)/2,(miny+maxy)/2,Color3.fromRGB(255,0,0),2); ensure_name(t); end
+        local dist=(root.Position-Camera.CFrame.Position).Magnitude
+        if dist>C.max_dist then off(); return end
+
+        local mn,mx=body_limits(ch)
+        if not mn then off(); return end
+
+        local minx,miny=math.huge,math.huge
+        local maxx,maxy=-math.huge,-math.huge
+        local pt={}
+        local any=false
+        for i,s in ipairs(CORNERS) do
+            local wp=Vector3.new(
+                s[1]<0 and mn.X or mx.X,
+                s[2]<0 and mn.Y or mx.Y,
+                s[3]<0 and mn.Z or mx.Z)
+            local x,y,vis=w2s(wp)
+            pt[i]={x=x,y=y,on=vis}
+            if vis then
+                any=true
+                minx=math.min(minx,x); maxx=math.max(maxx,x)
+                miny=math.min(miny,y); maxy=math.max(maxy,y)
+            end
+        end
+        if not any then off(); return end
+
+        minx=minx+C.ox; maxx=maxx+C.ox; miny=miny+C.oy; maxy=maxy+C.oy
+        local W,H=maxx-minx,maxy-miny
+        if W<2 or H<2 then off(); return end
+        local vx,vy=Camera.ViewportSize.X,Camera.ViewportSize.Y
+        if maxx<0 or minx>vx or maxy<0 or miny>vy then off(); return end
+
+        local role=get_role(pl)
+        local col=C.role_on and (role_color[role] or C.esp_color) or C.esp_color
+
+        if C.box2d then
+            ensure_box(t)
+            t.box.Position=UDim2.fromOffset(minx,miny)
+            t.box.Size=UDim2.fromOffset(W,H)
+            t.boxstroke.Color=col
+            t.box.Visible=true
+        end
+
+        if C.corners then
+            local L=math.clamp(math.min(W,H)*0.25,6,40)
+            local sx1,sy1,sx2,sy2=minx,miny,maxx,maxy
+            local segs={
+                {sx1,sy1,sx1+L,sy1},{sx1,sy1,sx1,sy1+L},
+                {sx2,sy1,sx2-L,sy1},{sx2,sy1,sx2,sy1+L},
+                {sx1,sy2,sx1+L,sy2},{sx1,sy2,sx1,sy2-L},
+                {sx2,sy2,sx2-L,sy2},{sx2,sy2,sx2,sy2-L},
+            }
+            for i,s in ipairs(segs) do
+                seg(mkcorner(t,i),s[1],s[2],s[3],s[4],col,1.5)
+            end
+        end
+
+        if C.box3d then
+            for i,e in ipairs(EDGES) do
+                local a,b=pt[e[1]],pt[e[2]]
+                local f=mkedge(t,i)
+                if a.on and b.on then
+                    seg(f,a.x+C.ox,a.y+C.oy,b.x+C.ox,b.y+C.oy,col,1)
+                else
+                    f.Visible=false
+                end
+            end
+        end
+
+        if C.skeleton then
+            local bones = ch:FindFirstChild("UpperTorso") and R15_BONES or R6_BONES
+            local ji=0
+            for i,b in ipairs(bones) do
+                local a=part_of(ch,b[1]); local c=part_of(ch,b[2])
+                local f=mkline(t,i)
+                if a and c and a~=c then
+                    local ax,ay,av=w2s(a.Position)
+                    local cx,cy,cv=w2s(c.Position)
+                    if av and cv then
+                        seg(f,ax+C.ox,ay+C.oy,cx+C.ox,cy+C.oy,col,1.5)
+                        ji=ji+1; local j=mkjoint(t,ji)
+                        j.Position=UDim2.fromOffset(ax+C.ox,ay+C.oy)
+                        j.BackgroundColor3=col; j.Visible=true
+                        ji=ji+1; local j2=mkjoint(t,ji)
+                        j2.Position=UDim2.fromOffset(cx+C.ox,cy+C.oy)
+                        j2.BackgroundColor3=col; j2.Visible=true
+                    else
+                        f.Visible=false
+                    end
+                else
+                    f.Visible=false
+                end
+            end
+        end
+
+        if C.snapline then
+            seg(mkline(t,MAX_BONES+1),vx/2,vy,(minx+maxx)/2,maxy,col,1)
+        end
+
+        if C.dot then
+            local hp=ch:FindFirstChild("Head")
+            if hp then
+                local hx,hy,hv=w2s(hp.Position)
+                if hv then
+                    ensure_dot(t)
+                    t.dot.Position=UDim2.fromOffset(hx+C.ox,hy+C.oy)
+                    t.dot.BackgroundColor3=col
+                    t.dot.Visible=true
+                end
+            end
+        end
+
+        if C.name then
+            ensure_name(t)
+            t.name.Position=UDim2.fromOffset((minx+maxx)/2,miny-16)
+            t.name.Text=string.format("%s [%s] %dm",pl.Name,role,math.floor(dist/3))
+            t.name.TextColor3=col
+            t.name.Visible=true
+        end
+
+        if C.health then
+            ensure_hp(t)
+            local f=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
+            local bx=minx-7
+            t.hpbg.Position=UDim2.fromOffset(bx,miny)
+            t.hpbg.Size=UDim2.fromOffset(3,H)
+            t.hpbg.Visible=true
+            t.hpfg.Position=UDim2.fromOffset(bx,miny+H*(1-f))
+            t.hpfg.Size=UDim2.fromOffset(3,H*f)
+            t.hpfg.BackgroundColor3=Color3.fromRGB(255*(1-f),255*f,60)
+            t.hpfg.Visible=true
+        end
+
+        if C.chams then
+            if not t.hl or t.hl.Parent~=ch then
+                if t.hl then t.hl:Destroy() end
+                t.hl=Instance.new("Highlight")
+                t.hl.Parent=ch
+                t.hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+                t.hl.FillTransparency=0.5
+                t.hl.OutlineTransparency=0
+            end
+            t.hl.FillColor=col; t.hl.OutlineColor=col; t.hl.Enabled=true
+        elseif t.hl then
+            t.hl.Enabled=false
+        end
     end
 
     RunService.RenderStepped:Connect(function()
         if not running then return end
         pcall(function()
-            Camera=Workspace.CurrentCamera; local active={}
-            for _,pl in ipairs(Players:GetPlayers()) do active[pl]=true; draw_player(pl) end
-            local rem={}
-            for pl,t in pairs(pool) do if not active[pl] then hide_all(t); if t.hl then t.hl.Enabled=false end; if not pl.Parent then rem[#rem+1]=pl end end end
-            for _,pl in ipairs(rem) do destroy_pool(pool[pl]); pool[pl]=nil end
+            Camera=Workspace.CurrentCamera
+            local anyOn = C.players or C.box2d or C.corners or C.box3d or C.skeleton
+                or C.snapline or C.dot or C.name or C.health or C.chams
+            if not anyOn then
+                if next(pool)~=nil then clear_esp() end
+                return
+            end
+            local active={}
+            for _,pl in ipairs(Players:GetPlayers()) do
+                active[pl]=true
+                draw_player(pl)
+            end
+            for pl,t in pairs(pool) do
+                if not active[pl] then
+                    hide_all(t)
+                    if t.hl then t.hl.Enabled=false end
+                    destroy_pool(t)
+                    pool[pl]=nil
+                end
+            end
         end)
     end)
 
@@ -86,6 +384,35 @@ local ok, err = pcall(function()
     local coin_marks={}; local last_coin=0
     local function clear_coins() for o,hl in pairs(coin_marks) do if hl and hl.Parent then hl:Destroy() end coin_marks[o]=nil end end
     task.spawn(function() while running do pcall(function() local ch=LP.Character; local root=ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("Torso")); if not C.coin_esp then clear_coins() end; local seen={}; for _,obj in ipairs(Workspace:GetDescendants()) do local nm=obj.Name; if nm=="CoinVisual" and obj:IsA("BasePart") then if C.coin_esp then seen[obj]=true; local hl=coin_marks[obj]; if not hl or hl.Parent~=obj then if hl then hl:Destroy() end; hl=Instance.new("Highlight"); hl.FillColor=Color3.fromRGB(255,215,0); hl.OutlineColor=Color3.fromRGB(255,215,0); hl.FillTransparency=0.35; hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop; hl.Parent=obj; coin_marks[obj]=hl end end elseif nm=="Coin_Server" and obj:IsA("BasePart") then if C.auto_collect and root and firetouchinterest and os.clock()-last_coin>0.4 and (obj.Position-root.Position).Magnitude<=80 then last_coin=os.clock(); pcall(firetouchinterest,obj,root,0); task.wait(); pcall(firetouchinterest,obj,root,1) end end end; if C.coin_esp then for obj,hl in pairs(coin_marks) do if not seen[obj] then if hl and hl.Parent then hl:Destroy() end coin_marks[obj]=nil end end end end) task.wait(0.3) end end)
+
+    -- AUTO-GUN / AUTO-EQUIP
+    local last_equip=0
+    task.spawn(function()
+        while running do
+            pcall(function()
+                if not C.auto_gun then return end
+                if os.clock()-last_equip<0.5 then return end
+                local ch=LP.Character
+                local bp=LP:FindFirstChild("Backpack")
+                if not ch or not bp then return end
+                local want={"gun","revolver","knife"}
+                for _,tool in ipairs(bp:GetChildren()) do
+                    if tool:IsA("Tool") then
+                        local nm=tool.Name:lower()
+                        for _,w in ipairs(want) do
+                            if nm:find(w,1,true) then
+                                last_equip=os.clock()
+                                tool.Parent=ch
+                                log("[Lunar] equipou "..tool.Name)
+                                return
+                            end
+                        end
+                    end
+                end
+            end)
+            task.wait(0.2)
+        end
+    end)
 
     -- FLY (com subir/descer) + NOCLIP
         local fly_bv=nil; local fly_bg=nil; local flyUp=false; local flyDown=false
