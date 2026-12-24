@@ -1,7 +1,8 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
-print("[NIGHT] v5 iniciando")
+local NIGHT_VER="6.6"
+print("[NIGHT] v"..NIGHT_VER.." iniciando")
 
 local ok, err = pcall(function()
 
@@ -13,7 +14,7 @@ local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 
-local USE_FLUENT=false
+local USE_FLUENT=true
 local Fluent=nil
 local FLUENT_WINDOW=nil
 local FLUENT_ERR=""
@@ -41,9 +42,11 @@ if Fluent then
 local okw,werr=pcall(function()
 FLUENT_WINDOW=Fluent:CreateWindow({
 Title="NIGHT",
-SubTitle="mm2 - mobile",
+SubTitle="mm2 - mobile · v"..NIGHT_VER,
 TabWidth=150,
-Size=UDim2.fromOffset(470,340),
+Size=UDim2.fromOffset(
+math.floor(math.min(560,(Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.X or 800)*0.72)),
+math.floor(math.min(470,(Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.Y or 400)*0.86))),
 Acrylic=false,
 Theme="Dark",
 MinimizeKey=Enum.KeyCode.RightControl,
@@ -66,7 +69,7 @@ if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
 local running=true
-_G.NIGHT_VERSION="6.5"
+_G.NIGHT_VERSION=NIGHT_VER
 local LOGS={}
 local function log(msg)
 local s=tostring(msg)
@@ -1177,7 +1180,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.5"
+local VERSION="6.6"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
@@ -3546,14 +3549,17 @@ end
 
 if FLUENT_OK then
 local W=FLUENT_WINDOW
-local function sec(t,name)
+local function sec(t,name,right)
 if not t then return nil end
 local okk,res=pcall(function() return t:AddSection(T(name)) end)
 if okk and res then return res end
-return nil
+local fn=right and "AddRightGroupbox" or "AddLeftGroupbox"
+local ok2,res2=pcall(function() return t[fn](t,T(name)) end)
+if ok2 and res2 then return res2 end
+return t
 end
-local g=sec
-local gR=sec
+local function g(t,name) return sec(t,name,false) end
+local function gR(t,name) return sec(t,name,true) end
 local function tog(group,key,title,def,cb)
 if not group then return end
 local info={
@@ -3675,6 +3681,22 @@ if not okk then pcall(function() el=group:AddDropdown(info) end) end
 if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
 
+local function cpick(group,key,title,def)
+if not group then return end
+local info={
+Title=T(title),
+Default=def or cfg[key] or Color3.new(1,1,1),
+Callback=function(c)
+cfg[key]=c
+log(title..": "..tostring(c))
+end,
+}
+local el
+local okk=pcall(function() el=group:AddColorPicker(key,info) end)
+if not okk then pcall(function() el=group:AddColorPicker(info) end) end
+if el then LBLREG[#LBLREG+1]={el=el,key=title} end
+end
+
 local function addTab(name,icon)
 local okk,res=pcall(function() return W:AddTab({Title=name,Icon=icon}) end)
 if okk and res then return res end
@@ -3695,6 +3717,7 @@ T.DUMP=addTab("Dump","code")
 T.LOGS=addTab("Logs","terminal")
 T.ROLE=addTab("Role","sword")
 	T.CONFIG=addTab("Config","settings")
+T.EXP=addTab("Exploits","flask-conical")
 
 -- ALVOS
 local e1=g(T.ESP,"Nomes")
@@ -3719,6 +3742,29 @@ tog(e4,"chams","Chams",cfg.chams)
 tog(e4,"byrole","Cor por role",cfg.byrole)
 local e5=g(T.ESP,"Perigo")
 tog(e5,"reveal","Revelar assassino",cfg.reveal)
+local eC=g(T.ESP,"Cores por papel")
+tog(eC,"byrole","Cor por role",cfg.byrole)
+cpick(eC,"col_murderer","Assassino",cfg.col_murderer)
+cpick(eC,"col_sheriff","Xerife",cfg.col_sheriff)
+cpick(eC,"col_innocent","Inocente",cfg.col_innocent)
+cpick(eC,"color","Cor unica",cfg.color)
+local eS=g(T.ESP,"Estilo")
+sld(eS,"thickness","Espessura da caixa",1,5,cfg.thickness)
+sld(eS,"skel_thick","Espessura osso",1,4,cfg.skel_thick)
+sld(eS,"spline_thick","Espessura rastro",1,4,cfg.spline_thick)
+sld(eS,"dot_size","Tamanho do ponto",1,10,cfg.dot_size)
+sld(eS,"text_size","Tamanho do texto",8,20,cfg.text_size)
+sld(eS,"esp_trans","Transparencia",0,100,cfg.esp_trans)
+tog(eS,"boxfill","Preencher caixa",cfg.boxfill)
+sld(eS,"boxfill_alpha","Alpha do fundo",0,100,cfg.boxfill_alpha)
+tog(eS,"cham_outline","Contorno chams",cfg.cham_outline)
+sld(eS,"cham_alpha","Transparencia chams",0,100,cfg.cham_alpha)
+tog(eS,"only_murderer","So assassino",cfg.only_murderer)
+sld(eS,"esp_hz","Taxa (0 = max)",0,120,cfg.esp_hz)
+drop(eS,"spline_origin","Origem do rastro",{"baixo","centro","topo"},cfg.spline_origin,function(v)
+cfg.spline_origin=v
+log("rastro: "..v)
+end)
 local e6R=gR(T.ESP,"Ajuste")
 sld(e6R,"maxdist","Distancia maxima",200,4000,cfg.maxdist)
 sld(e6R,"thickness","Espessura",1,5,cfg.thickness)
@@ -3825,14 +3871,14 @@ tog(cA,"aim","Auto mira",cfg.aim)
 tog(cA,"autofire","Auto atirar / golpear",cfg.autofire)
 sld(cA,"aimdist","Alcance da mira",30,600,cfg.aimdist)
 sld(cA,"aimsmooth","Suavidade",5,100,cfg.aimsmooth)
-local cH=g(T.COMBAT,"Hitbox do inimigo")
+local cH=g(T.EXP,"Hitbox do inimigo")
 tog(cH,"hitboxex","Expandir hitbox",cfg.hitboxex,function(v)
 if not v then hbRestore() end
 end)
 sld(cH,"hitboxscale","Tamanho da hitbox",1,10,cfg.hitboxscale)
 drop(cH,"hitboxparts","Parte da hitbox",{"Cabeca","Corpo","Ambos"},cfg.hitboxparts,function(v) cfg.hitboxparts=v end)
 tog(cH,"hitboxmurderer","So no assassino",cfg.hitboxmurderer)
-local cX=g(T.COMBAT,"Extras")
+local cX=g(T.EXP,"Extras (agressivo)")
 tog(cX,"killaura","Kill Aura",cfg.killaura)
 sld(cX,"killaura_radius","Raio do Kill Aura",5,40,cfg.killaura_radius)
 tog(cX,"reach","Reach (x raio)",cfg.reach)
@@ -3948,6 +3994,29 @@ log("idioma: "..LANG)
 pcall(function() Fluent:Notify({Title="NIGHT",Content="idioma: "..LANG,Duration=4}) end)
 end)
 
+local u1=g(T.CONFIG,"Atualizacao")
+lbl(u1,"versao local: "..NIGHT_VER)
+lbl(u1,"Buscar = baixa o main.lua e compara VERSION")
+tog(u1,"autoupdate","Checar ao abrir",cfg.autoupdate)
+btn(u1,"Buscar atualizacao",function()
+local ver=checkUpdate()
+if not ver then
+log("update: sem resposta (veja o log)")
+pcall(function() Fluent:Notify({Title="NIGHT",Content="update: sem resposta",Duration=4}) end)
+return
+end
+if ver~=VERSION then
+log("nova versao: "..ver.." (local "..VERSION..")")
+pcall(function() Fluent:Notify({Title="NIGHT",Content="versao "..ver.." disponivel",Duration=6}) end)
+else
+log("ja atualizado ("..VERSION..")")
+pcall(function() Fluent:Notify({Title="NIGHT",Content="ja atualizado",Duration=4}) end)
+end
+end)
+btn(u1,"Atualizar agora",function()
+applyUpdate()
+end)
+
 local s1=g(T.CONFIG,"Sistema")
 btn(s1,"Reset ESP",function() clearESP(); clearCoins(); log("reset") end)
 btn(s1,"Desligar tudo",function()
@@ -4019,9 +4088,17 @@ end)
 end
 end
 
+if cfg.autoupdate then
+task.spawn(function()
+task.wait(8)
+pcall(checkUpdate,true)
+end)
+end
+
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
+log("versao: "..NIGHT_VER)
 log("ui: "..(FLUENT_OK and "fluent" or ("night | fluent falhou: "..tostring(FLUENT_ERR))))
 
 end)
