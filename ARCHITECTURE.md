@@ -49,6 +49,21 @@ das partes (concatenação pura, sem bundler), então todo `local` continua no m
 - Sem `Drawing`: caixa/texto via BillboardGui + UIStroke (`boxAlt`).
 - `esp_hz>0` limita o redraw (throttle por `dt` acumulado).
 
+## Pesquisa aplicada (Drawing + Luau)
+
+**Drawing** (docs sUNC / argon / Lynx / Apex):
+- tipos: `Line, Square, Circle, Text, Image, Quad, Triangle`
+- comum: `Visible Color Transparency ZIndex` + `:Remove()` / `:Destroy()`
+- **`Transparency` é OPACIDADE** (1 = sólido) nos executores modernos — o inverso do Roblox.
+  nosso `cfg.esp_trans` (0 = sólido) vira `op = 1 - v/100`.
+- `Text`: `Text, Position, Size, Center, Outline, OutlineColor, Font(Drawing.Fonts), TextBounds`
+- `Square`: `Position, Size, Filled, Thickness` (+`Rounding` em alguns)
+- objetos nascem **invisíveis**; `Remove()` é obrigatório (não são Instances, não são GC'd)
+
+**Luau** (docs oficiais): 200 locais/função, 200 upvalues, 255 registros, 2^23 constantes.
+`table.clear` e `bit32` existem. Foi por isso que a UI em módulo único estourou 200 —
+hoje cada aba vive em bloco `do..end`.
+
 ## Update
 
 - `VERSION` em `src/77_update.lua` é a fonte de verdade; `_G.NIGHT_VERSION` espelha.

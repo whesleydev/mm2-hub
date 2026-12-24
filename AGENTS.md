@@ -46,3 +46,9 @@ API correta (docs oficiais, master):
   (`_G.NIGHT_HOOK_OK`, `_G.NIGHT_STATE`).
 - Aba `Exploits` guarda o que é agressivo/detectável (hitbox, kill aura, reach,
   fling, autogun, silent remoto, combo). Abas estáveis ficam limpas.
+
+## Drawing / Luau (fatos verificados)
+- `Drawing.Transparency` = opacidade (1 sólido). `Visible=false` por padrão ao criar.
+- `:Remove()` sempre; `Drawing.new` nunca dentro do loop de render.
+- Luau: 200 locais/200 upvalues por função; `table.clear`, `bit32` disponíveis.
+- Preferir `Drawing.Text` a BillboardGui quando `HAS_DRAWING` (perf + mesma cor/alpha).

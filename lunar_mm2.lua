@@ -66,7 +66,7 @@ if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
 local running=true
-_G.NIGHT_VERSION="6.2"
+_G.NIGHT_VERSION="6.3"
 local LOGS={}
 local function log(msg)
 local s=tostring(msg)
@@ -224,7 +224,8 @@ local t=pool[pl]
 if not t then
 t={bill=nil,nameL=nil,distL=nil,hpb=nil,hpf=nil,tag=nil,hl=nil,
    skel={},edges={},corners={},box=nil,boxFill=nil,dot=nil,spline=nil,
-   boxAlt=nil,boxAltStroke=nil}
+   boxAlt=nil,boxAltStroke=nil,
+   nameD=nil,distD=nil,tagD=nil,hpBgD=nil,hpFgD=nil}
 pool[pl]=t
 end
 return t
@@ -261,8 +262,10 @@ if cfg.byrole then return roleColor2(role) end
 return cfg.color
 end
 
-local function espTrans()
-return math.clamp((cfg.esp_trans or 0)/100,0,1)
+-- Drawing.Transparency nos executores modernos e OPACIDADE (1 = solido).
+-- cfg.esp_trans e 0..100 onde 0 = solido.
+local function espOp()
+return 1-math.clamp((cfg.esp_trans or 0)/100,0,1)
 end
 
 local function clearDrawing(t)
@@ -278,6 +281,9 @@ if t.box then pcall(function() t.box:Remove() end); t.box=nil end
 if t.boxFill then pcall(function() t.boxFill:Remove() end); t.boxFill=nil end
 if t.dot then pcall(function() t.dot:Remove() end); t.dot=nil end
 if t.spline then pcall(function() t.spline:Remove() end); t.spline=nil end
+for _,k in ipairs({"nameD","distD","tagD","hpBgD","hpFgD"}) do
+if t[k] then pcall(function() t[k]:Remove() end); t[k]=nil end
+end
 end
 
 local function destroyEntry(t)
@@ -377,6 +383,95 @@ t.bill=bb; t.nameL=nm; t.distL=dl; t.hpb=hb; t.hpf=hf; t.tag=tg
 return bb
 end
 
+local function dText(t,key,font)
+if not t[key] then
+t[key]=Drawing.new("Text")
+t[key].Font=font or 2
+t[key].Center=true
+t[key].Outline=true
+t[key].OutlineColor=Color3.new(0,0,0)
+end
+return t[key]
+end
+
+local function drawTextESP(t,ch,pl,role,col,op,dist,hum,hunted)
+local head=partOf(ch,"Head") or partOf(ch,"UpperTorso") or partOf(ch,"Torso")
+if not head then return end
+local top=head.Position+Vector3.new(0,head.Size.Y*0.5+0.55,0)
+local hx,hy,hv=w2s(top)
+if not hv then
+for _,k in ipairs({"nameD","distD","tagD","hpBgD","hpFgD"}) do
+if t[k] then t[k].Visible=false end
+end
+return
+end
+local size=cfg.text_size or 12
+local y=hy
+
+if hunted then
+local tg=dText(t,"tagD",2)
+tg.Text="PERIGO"
+tg.Size=size
+tg.Color=cfg.col_murderer
+tg.Position=Vector2.new(hx,y)
+tg.Transparency=op
+tg.ZIndex=5
+tg.Visible=true
+y=y+size+2
+elseif t.tagD then t.tagD.Visible=false end
+
+local showName=(cfg.name or cfg.role or hunted)
+if showName then
+local nm=dText(t,"nameD",2)
+if hunted then nm.Text=pl.Name.." ASSASSINO"
+elseif cfg.name and cfg.role then nm.Text=pl.Name.." ["..role.."]"
+elseif cfg.name then nm.Text=pl.Name
+elseif cfg.role then nm.Text=role
+else nm.Text=pl.Name.." ASSASSINO" end
+nm.Size=size
+nm.Color=col
+nm.Position=Vector2.new(hx,y)
+nm.Transparency=op
+nm.ZIndex=4
+nm.Visible=true
+y=y+size+2
+elseif t.nameD then t.nameD.Visible=false end
+
+if cfg.dist then
+local dl=dText(t,"distD",1)
+dl.Text=string.format("%dm",math.floor(dist/3))
+dl.Size=math.max(8,size-2)
+dl.Color=Color3.fromRGB(225,232,245)
+dl.Position=Vector2.new(hx,y)
+dl.Transparency=op
+dl.ZIndex=4
+dl.Visible=true
+y=y+size
+elseif t.distD then t.distD.Visible=false end
+
+if cfg.hp then
+local f=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
+if not t.hpBgD then t.hpBgD=Drawing.new("Square"); t.hpBgD.Filled=true end
+if not t.hpFgD then t.hpFgD=Drawing.new("Square"); t.hpFgD.Filled=true end
+local bw=46
+t.hpBgD.Size=Vector2.new(bw,4)
+t.hpBgD.Position=Vector2.new(hx-bw/2,y)
+t.hpBgD.Color=Color3.fromRGB(12,14,18)
+t.hpBgD.Transparency=math.min(1,op*0.85)
+t.hpBgD.ZIndex=3
+t.hpBgD.Visible=true
+t.hpFgD.Size=Vector2.new(math.max(1,bw*f),4)
+t.hpFgD.Position=Vector2.new(hx-bw/2,y)
+t.hpFgD.Color=Color3.fromRGB(255*(1-f),255*f,80)
+t.hpFgD.Transparency=op
+t.hpFgD.ZIndex=4
+t.hpFgD.Visible=true
+else
+if t.hpBgD then t.hpBgD.Visible=false end
+if t.hpFgD then t.hpFgD.Visible=false end
+end
+end
+
 local function drawESP(pl)
 local t=poolOf(pl)
 local ch=pl.Character
@@ -414,9 +509,18 @@ return
 end
 
 local col = hunted and cfg.col_murderer or espColor(role)
-local tr = espTrans()
+local op = espOp()
 
+if HAS_DRAWING then
+if t.bill then t.bill.Enabled=false end
 if showBill then
+drawTextESP(t,ch,pl,role,col,op,dist,hum,hunted)
+else
+for _,k in ipairs({"nameD","distD","tagD","hpBgD","hpFgD"}) do
+if t[k] then t[k].Visible=false end
+end
+end
+elseif showBill then
 local bb=billboardFor(t,ch)
 if bb then
 bb.Enabled=true
@@ -481,7 +585,7 @@ local wantBox=(cfg.box~="none" or hunted)
 if wantBox and showBill and t.bill then
 t.boxAlt.Visible=true
 t.boxAltStroke.Color=col
-t.boxAltStroke.Transparency=tr
+t.boxAltStroke.Transparency=math.min(1,1-op)
 t.boxAltStroke.Thickness=math.max(cfg.thickness,1)
 else
 t.boxAlt.Visible=false
@@ -515,8 +619,9 @@ t.boxFill.Position=Vector2.new(minx,miny)
 t.boxFill.Size=Vector2.new(W,H)
 t.boxFill.Color=col
 t.boxFill.Filled=true
-t.boxFill.Transparency=math.clamp((cfg.boxfill_alpha or 80)/100,0,1)
+t.boxFill.Transparency=math.clamp(1-(cfg.boxfill_alpha or 80)/100,0,1)*op
 t.boxFill.Thickness=0
+t.boxFill.ZIndex=1
 t.boxFill.Visible=true
 elseif t.boxFill then
 t.boxFill.Visible=false
@@ -528,8 +633,9 @@ t.box.Position=Vector2.new(minx,miny)
 t.box.Size=Vector2.new(W,H)
 t.box.Color=col
 t.box.Thickness=hunted and 3 or cfg.thickness
-t.box.Transparency=tr
+t.box.Transparency=op
 t.box.Filled=false
+t.box.ZIndex=3
 if t.corners then
 for _,l in ipairs(t.corners) do l.Visible=false end
 end
@@ -547,7 +653,7 @@ for i,s in ipairs(segs) do
 if not t.corners[i] then t.corners[i]=Drawing.new("Line") end
 local l=t.corners[i]
 l.From=Vector2.new(s[1],s[2]); l.To=Vector2.new(s[3],s[4])
-l.Color=col; l.Thickness=cfg.thickness; l.Transparency=tr; l.Visible=true
+l.Color=col; l.Thickness=cfg.thickness; l.Transparency=op; l.ZIndex=3; l.Visible=true
 end
 else
 t.box.Visible=true
@@ -562,7 +668,7 @@ local a,b=pt[e[1]],pt[e[2]]
 local l=t.edges[i]
 if a.on and b.on then
 l.From=Vector2.new(a.x,a.y); l.To=Vector2.new(b.x,b.y)
-l.Color=col; l.Thickness=cfg.thickness; l.Transparency=tr; l.Visible=true
+l.Color=col; l.Thickness=cfg.thickness; l.Transparency=op; l.ZIndex=3; l.Visible=true
 else
 l.Visible=false
 end
@@ -583,7 +689,7 @@ local cx,cy,cv=w2s(c.Position)
 if av and cv then
 l.From=Vector2.new(ax,ay); l.To=Vector2.new(cx,cy)
 l.Color=col; l.Thickness=cfg.skel_thick or cfg.thickness
-l.Transparency=tr; l.Visible=true
+l.Transparency=op; l.ZIndex=2; l.Visible=true
 else l.Visible=false end
 else l.Visible=false end
 end
@@ -597,8 +703,8 @@ local head=partOf(ch,"Head")
 local hx,hy,hv=w2s(head.Position)
 t.dot.Position=Vector2.new(hx,hy)
 t.dot.Radius=cfg.dot_size or 4
-t.dot.Thickness=1; t.dot.Color=col
-t.dot.Transparency=tr; t.dot.Filled=true; t.dot.Visible=hv
+t.dot.Thickness=1; t.dot.Color=col; t.dot.ZIndex=4
+t.dot.Transparency=op; t.dot.Filled=true; t.dot.Visible=hv
 elseif t.dot then
 t.dot.Visible=false
 end
@@ -611,7 +717,7 @@ elseif cfg.spline_origin=="topo" then sy=0 end
 t.spline.From=Vector2.new(sx,sy)
 t.spline.To=Vector2.new((minx+maxx)/2,maxy)
 t.spline.Color=col; t.spline.Thickness=cfg.spline_thick or cfg.thickness
-t.spline.Transparency=tr; t.spline.Visible=true
+t.spline.Transparency=op; t.spline.ZIndex=2; t.spline.Visible=true
 elseif t.spline then
 t.spline.Visible=false
 end
@@ -1071,7 +1177,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.2"
+local VERSION="6.3"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/lunar_mm2.lua"
 local pendingUpdate=nil
 
