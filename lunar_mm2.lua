@@ -1,5 +1,5 @@
 -- NIGHT v4 | MM2 | Android
--- loadstring(game:HttpGet("https://raw.githubusercontent.com/USER/mm2-hub/main/lunar_mm2.lua"))()
+-- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
 local ok, err = pcall(function()
 
