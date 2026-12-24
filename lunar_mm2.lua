@@ -103,6 +103,7 @@ coin_esp=false,autocollect=false,coinradius=400,
 autofarm=false,undery=-55,
 -- combat
 autoequip=false,autoswing=false,escape=false,escape_radius=45,
+aim=false,autofire=false,autokill=false,fleesheriff=false,aimdist=250,killdist=16,
 -- ui
 blur=true,
 }
@@ -529,14 +530,18 @@ if hum then
 hum.PlatformStand=false
 hum.AutoRotate=true
 end
+flyUp=false
+flyDown=false
 end
 
 local function startFly()
-local _,root=myChar()
+local _,root,hum=myChar()
 if not root then return end
 if flyBV then flyBV:Destroy() end
+if hum then hum.PlatformStand=true end
 flyBV=Instance.new("BodyVelocity")
-flyBV.MaxForce=Vector3.new(1e5,1e5,1e5)
+flyBV.MaxForce=Vector3.new(1e6,1e6,1e6)
+flyBV.P=8000
 flyBV.Velocity=Vector3.zero
 flyBV.Parent=root
 end
@@ -600,18 +605,16 @@ local ch,root,hum=myChar()
 if flyBV and (not cfg.fly or not root) then stopFly() end
 if cfg.fly and root and hum then
 if not flyBV then startFly() end
-hum.AutoRotate=false
 local cam=Workspace.CurrentCamera
-local dir=Vector3.zero
-if flyUp then dir=dir+Vector3.yAxis end
-if flyDown then dir=dir-Vector3.yAxis end
-if dir.Magnitude>0 then
-flyBV.Velocity=dir.Unit*cfg.flyspeed
-else
-flyBV.Velocity=Vector3.zero
-end
-root.CFrame=CFrame.new(root.Position,cam.CFrame.LookVector*100+root.Position)
-elseif hum and not cfg.fly then
+local look=cam.CFrame.LookVector
+local move=Vector3.new(look.X,0,look.Z)
+if move.Magnitude>0.01 then move=move.Unit else move=Vector3.zero end
+local v=move*cfg.flyspeed
+if flyUp then v=v+Vector3.yAxis*cfg.flyspeed end
+if flyDown then v=v-Vector3.yAxis*cfg.flyspeed end
+flyBV.Velocity=flyBV.Velocity:Lerp(v,0.4)
+elseif hum and not cfg.fly and hum.PlatformStand then
+hum.PlatformStand=false
 hum.AutoRotate=true
 end
 if hum then
@@ -749,6 +752,88 @@ task.wait(0.3)
 end
 end)
 
+-- ================================ ROLE (sheriff / assassino)
+local lastFire=0
+
+local function equippedTool(ch)
+if not ch then return nil end
+for _,t in ipairs(ch:GetChildren()) do
+if t:IsA("Tool") then return t end
+end
+return nil
+end
+
+local function pickTarget(me)
+local ch,root=myChar()
+if not ch or not root then return nil end
+local want
+if me=="Murderer" then want="Innocent"
+elseif me=="Sheriff" then want="Murderer"
+else want="Murderer" end
+local best,bt,bd=nil,nil,math.huge
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and pl.Character then
+local hr=pl.Character:FindFirstChild("HumanoidRootPart")
+local r=getRole(pl)
+local okr=(r==want) or (me=="Murderer" and r=="Sheriff")
+if hr and okr then
+local d=(hr.Position-root.Position).Magnitude
+if d<bd then best,bt,bd=pl,hr.Position,d end
+end
+end
+end
+return best,bt,bd
+end
+
+task.spawn(function()
+while running do
+pcall(function()
+local ch,root=myChar()
+if not ch or not root then return end
+local me=getRole(LP)
+local cam=Workspace.CurrentCamera
+local target,tpos,tdist=pickTarget(me)
+
+if target and tpos then
+if cfg.aim and tdist<=cfg.aimdist then
+cam.CFrame=CFrame.new(cam.CFrame.Position,tpos)
+end
+if cfg.autofire and tdist<=cfg.aimdist then
+local tool=equippedTool(ch)
+if tool and os.clock()-lastFire>0.5 then
+lastFire=os.clock()
+pcall(function() tool:Activate() end)
+end
+end
+if cfg.autokill and tdist<=cfg.killdist then
+local tool=equippedTool(ch)
+ch:PivotTo(CFrame.new(tpos+Vector3.new(0,2,0)))
+if tool then pcall(function() tool:Activate() end) end
+end
+end
+
+if cfg.fleesheriff and me=="Murderer" then
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and pl.Character and getRole(pl)=="Sheriff" then
+local hr=pl.Character:FindFirstChild("HumanoidRootPart")
+if hr then
+local d=(hr.Position-root.Position).Magnitude
+if d<cfg.escape_radius then
+local away=root.Position-hr.Position
+away=Vector3.new(away.X,0,away.Z)
+if away.Magnitude<0.5 then away=Vector3.new(1,0,1) end
+ch:PivotTo(CFrame.new(root.Position+away.Unit*60+Vector3.new(0,5,0)))
+log("fuga do xerife: "..math.floor(d))
+end
+end
+end
+end
+end
+end)
+task.wait(0.06)
+end
+end)
+
 -- ================================ FARM
 local coinHL={}
 local lastCollect=0
@@ -871,53 +956,57 @@ pcall(function() padGui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui
 if not padGui.Parent then padGui.Parent=LP:WaitForChild("PlayerGui") end
 
 local pad=Instance.new("Frame")
-pad.Size=UDim2.fromOffset(70,158)
-pad.Position=UDim2.new(1,-84,0.5,-79)
+pad.Size=UDim2.fromOffset(56,118)
+pad.Position=UDim2.new(1,-70,0.5,-59)
 pad.BackgroundTransparency=1
 pad.Visible=false
 pad.Parent=padGui
 
 local function padBtn(txt,y)
 local b=Instance.new("TextButton")
-b.Size=UDim2.fromOffset(64,64)
-b.Position=UDim2.fromOffset(3,y)
-b.BackgroundColor3=Color3.fromRGB(22,26,34)
-b.BackgroundTransparency=0.25
+b.Size=UDim2.fromOffset(52,52)
+b.Position=UDim2.fromOffset(2,y)
+b.BackgroundColor3=Color3.fromRGB(18,21,27)
+b.BackgroundTransparency=0.45
 b.BorderSizePixel=0
 b.Text=txt
-b.Font=Enum.Font.GothamBlack
-b.TextSize=22
-b.TextColor3=Color3.fromRGB(150,186,255)
+b.Font=Enum.Font.GothamBold
+b.TextSize=17
+b.TextColor3=Color3.fromRGB(198,220,255)
 b.AutoButtonColor=false
+b.ClipsDescendants=true
 b.Parent=pad
-local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(1,0); c.Parent=b
+local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,15); c.Parent=b
+local g=Instance.new("UIGradient")
+g.Color=ColorSequence.new(Color3.fromRGB(52,60,78),Color3.fromRGB(14,16,21))
+g.Rotation=100; g.Parent=b
 local st=Instance.new("UIStroke")
-st.Color=Color3.fromRGB(150,186,255); st.Thickness=1.4; st.Transparency=0.35; st.Parent=b
+st.Color=Color3.fromRGB(120,150,205); st.Thickness=1; st.Transparency=0.55; st.Parent=b
 return b
 end
 
-local padUp=padBtn("▲",0)
-local padDown=padBtn("▼",78)
+local padUp=padBtn("⌃",0)
+local padDown=padBtn("⌄",62)
 
 padUp.InputBegan:Connect(function(i)
 if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
 flyUp=true
-padUp.BackgroundColor3=Color3.fromRGB(48,78,120)
+padUp.BackgroundTransparency=0.2
 end
 end)
 padUp.InputEnded:Connect(function()
 flyUp=false
-padUp.BackgroundColor3=Color3.fromRGB(22,26,34)
+padUp.BackgroundTransparency=0.45
 end)
 padDown.InputBegan:Connect(function(i)
 if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
 flyDown=true
-padDown.BackgroundColor3=Color3.fromRGB(48,78,120)
+padDown.BackgroundTransparency=0.2
 end
 end)
 padDown.InputEnded:Connect(function()
 flyDown=false
-padDown.BackgroundColor3=Color3.fromRGB(22,26,34)
+padDown.BackgroundTransparency=0.45
 end)
 
 task.spawn(function()
@@ -1218,6 +1307,7 @@ local TABS={
 {"ANTI","Anti"},
 {"FARM","Farm"},
 {"COMBAT","Combat"},
+{"ROLE","Role"},
 {"PLAYER","Player"},
 {"LOGS","Logs"},
 {"CONFIG","Config"},
@@ -1509,6 +1599,31 @@ combL.TextYAlignment=Enum.TextYAlignment.Top
 combL.Text="..."
 combL.Parent=pgC
 corner(combL,8)
+
+-- ========== ROLE
+local pgR=newPage("ROLE")
+section(pgR,"AJUDA POR PAPEL")
+toggle(pgR,"Auto mira","aim")
+toggle(pgR,"Auto atirar / golpear","autofire")
+toggle(pgR,"Auto kill (TP + golpe)","autokill")
+toggle(pgR,"Fugir do xerife","fleesheriff")
+section(pgR,"AJUSTE")
+slider(pgR,"Alcance da mira","aimdist",30,600,30)
+slider(pgR,"Alcance do auto kill","killdist",5,60,5)
+section(pgR,"INFO")
+local roleL=Instance.new("TextLabel")
+roleL.Size=UDim2.new(1,0,0,58)
+roleL.BackgroundColor3=Color3.fromRGB(11,12,15)
+roleL.BorderSizePixel=0
+roleL.Font=Enum.Font.Code
+roleL.TextSize=10
+roleL.TextWrapped=true
+roleL.TextColor3=THEME.text
+roleL.TextXAlignment=Enum.TextXAlignment.Left
+roleL.TextYAlignment=Enum.TextYAlignment.Top
+roleL.Text="..."
+roleL.Parent=pgR
+corner(roleL,8)
 
 -- ========== PLAYER
 local pgP=newPage("PLAYER")
@@ -1853,7 +1968,8 @@ T.FARM=addTab("Farm","coins")
 T.COMBAT=addTab("Combat","swords")
 T.PLAYER=addTab("Player","users")
 T.LOGS=addTab("Logs","terminal")
-T.CONFIG=addTab("Config","settings")
+T.ROLE=addTab("Role","sword")
+	T.CONFIG=addTab("Config","settings")
 
 -- ALVOS
 local e1=g(T.ESP,"Nomes")
@@ -1979,6 +2095,21 @@ tog(c1,"autoswing","Auto golpe",cfg.autoswing)
 local c2=g(T.COMBAT,"Fuga")
 tog(c2,"escape","Fugir do assassino",cfg.escape)
 sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
+
+-- ROLE
+local r1=g(T.ROLE,"Ajuda por papel")
+lbl(r1,"deteccao automatica: se voce for sheriff mira no assassino, se for assassino mira em innocent/sheriff")
+tog(r1,"aim","Auto mira",cfg.aim)
+tog(r1,"autofire","Auto atirar / golpear",cfg.autofire)
+tog(r1,"autokill","Auto kill (teleporte + golpe)",cfg.autokill)
+tog(r1,"fleesheriff","Fugir do xerife (assassino)",cfg.fleesheriff)
+local r2=g(T.ROLE,"Ajuste")
+sld(r2,"aimdist","Alcance da mira",30,600,cfg.aimdist)
+sld(r2,"killdist","Alcance do auto kill",5,60,cfg.killdist)
+btn(r2,"Logar meu papel",function()
+log("meu papel: "..getRole(LP))
+for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
+end)
 
 -- PLAYER
 local p1=g(T.PLAYER,"Servidor")
