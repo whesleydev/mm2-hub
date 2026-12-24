@@ -1759,14 +1759,18 @@ end
 
 if FLUENT_OK then
 local W=FLUENT_WINDOW
-local function g(t,name)
-local okk,res=pcall(function() return t:AddLeftGroupbox(name) end)
-if okk then return res end
+local function sec(t,name)
+if not t then return nil end
+local okk,res=pcall(function() return t:AddSection(name) end)
+if okk and res then return res end
+local okk2,res2=pcall(function() return t:AddSection(name,nil) end)
+if okk2 then return res2 end
+local okk3,res3=pcall(function() return t:AddLeftGroupbox(name) end)
+if okk3 then return res3 end
+return nil
 end
-local function gR(t,name)
-local okk,res=pcall(function() return t:AddRightGroupbox(name) end)
-if okk then return res end
-end
+local g=sec
+local gR=sec
 local function tog(group,key,title,def,cb)
 if not group then return end
 local info={
@@ -1799,19 +1803,23 @@ if not okk then pcall(function() group:AddSlider(info) end) end
 end
 local function btn(group,title,cb)
 if not group then return end
-pcall(function()
-group:AddButton({
+local info={
 Title=title,
 Callback=function()
 local okk,e=pcall(cb)
 if not okk then log("erro: "..tostring(e)) end
 end,
-})
-end)
+}
+local okk=pcall(function() group:AddButton(title,info) end)
+if not okk then pcall(function() group:AddButton(info) end) end
 end
 local function lbl(group,text)
 if not group then return end
-pcall(function() group:AddLabel(text) end)
+local okk=pcall(function() group:AddParagraph(text) end)
+if not okk then
+pcall(function() group:AddParagraph({Title=text,Content=""}) end)
+end
+if not okk then pcall(function() group:AddLabel(text) end) end
 end
 local function drop(group,key,title,values,def,cb)
 if not group then return end
@@ -1829,10 +1837,12 @@ if not okk then pcall(function() group:AddDropdown(info) end) end
 end
 
 local function addTab(name,icon)
-local okk,res=pcall(function() return W:AddTab(name,icon) end)
-if okk then return res end
-local okk2,res2=pcall(function() return W:AddTab(name) end)
-if okk2 then return res2 end
+local okk,res=pcall(function() return W:AddTab({Title=name,Icon=icon}) end)
+if okk and res then return res end
+local okk2,res2=pcall(function() return W:AddTab(name,icon) end)
+if okk2 and res2 then return res2 end
+local okk3,res3=pcall(function() return W:AddTab(name) end)
+if okk3 then return res3 end
 return nil
 end
 local T={}
