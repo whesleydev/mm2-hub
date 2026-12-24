@@ -103,7 +103,7 @@ coin_esp=false,autocollect=false,coinradius=400,
 autofarm=false,undery=-55,
 -- combat
 autoequip=false,autoswing=false,escape=false,escape_radius=45,
-aim=false,autofire=false,autokill=false,fleesheriff=false,aimdist=250,killdist=16,
+aim=false,autofire=false,autokill=false,fleesheriff=false,aimdist=250,killdist=16,headshot=true,
 -- ui
 blur=true,
 }
@@ -795,8 +795,14 @@ local cam=Workspace.CurrentCamera
 local target,tpos,tdist=pickTarget(me)
 
 if target and tpos then
+local aimPos=tpos
+if cfg.headshot and target.Character then
+local hd=target.Character:FindFirstChild("Head")
+if hd and hd:IsA("BasePart") then aimPos=hd.Position end
+end
 if cfg.aim and tdist<=cfg.aimdist then
-cam.CFrame=CFrame.new(cam.CFrame.Position,tpos)
+local want=CFrame.new(cam.CFrame.Position,aimPos)
+cam.CFrame=cam.CFrame:Lerp(want,0.5)
 end
 if cfg.autofire and tdist<=cfg.aimdist then
 local tool=equippedTool(ch)
@@ -808,6 +814,10 @@ end
 if cfg.autokill and tdist<=cfg.killdist then
 local tool=equippedTool(ch)
 ch:PivotTo(CFrame.new(tpos+Vector3.new(0,2,0)))
+if cfg.aim then
+local want=CFrame.new(cam.CFrame.Position,aimPos)
+cam.CFrame=cam.CFrame:Lerp(want,0.8)
+end
 if tool then pcall(function() tool:Activate() end) end
 end
 end
@@ -956,57 +966,65 @@ pcall(function() padGui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui
 if not padGui.Parent then padGui.Parent=LP:WaitForChild("PlayerGui") end
 
 local pad=Instance.new("Frame")
-pad.Size=UDim2.fromOffset(56,118)
-pad.Position=UDim2.new(1,-70,0.5,-59)
+pad.Size=UDim2.fromOffset(64,150)
+pad.Position=UDim2.new(1,-80,0.5,-75)
 pad.BackgroundTransparency=1
 pad.Visible=false
 pad.Parent=padGui
 
-local function padBtn(txt,y)
-local b=Instance.new("TextButton")
-b.Size=UDim2.fromOffset(52,52)
-b.Position=UDim2.fromOffset(2,y)
-b.BackgroundColor3=Color3.fromRGB(18,21,27)
-b.BackgroundTransparency=0.45
-b.BorderSizePixel=0
-b.Text=txt
-b.Font=Enum.Font.GothamBold
-b.TextSize=17
-b.TextColor3=Color3.fromRGB(198,220,255)
-b.AutoButtonColor=false
-b.ClipsDescendants=true
-b.Parent=pad
-local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,15); c.Parent=b
-local g=Instance.new("UIGradient")
-g.Color=ColorSequence.new(Color3.fromRGB(52,60,78),Color3.fromRGB(14,16,21))
-g.Rotation=100; g.Parent=b
-local st=Instance.new("UIStroke")
-st.Color=Color3.fromRGB(120,150,205); st.Thickness=1; st.Transparency=0.55; st.Parent=b
-return b
+local function padRound(b,r)
+local c=Instance.new("UICorner")
+c.CornerRadius=UDim.new(0,r or 12)
+c.Parent=b
 end
 
-local padUp=padBtn("⌃",0)
-local padDown=padBtn("⌄",62)
+local padUp=Instance.new("TextButton")
+padUp.Size=UDim2.fromOffset(64,64)
+padUp.Position=UDim2.fromOffset(0,0)
+padUp.BackgroundColor3=Color3.fromRGB(50,90,150)
+padUp.BackgroundTransparency=0.25
+padUp.BorderSizePixel=0
+padUp.Text="▲ SUBIR"
+padUp.TextColor3=Color3.fromRGB(255,255,255)
+padUp.Font=Enum.Font.GothamBold
+padUp.TextSize=13
+padUp.AutoButtonColor=false
+padUp.Parent=pad
+padRound(padUp,12)
+
+local padDown=Instance.new("TextButton")
+padDown.Size=UDim2.fromOffset(64,64)
+padDown.Position=UDim2.fromOffset(0,86)
+padDown.BackgroundColor3=Color3.fromRGB(150,60,60)
+padDown.BackgroundTransparency=0.25
+padDown.BorderSizePixel=0
+padDown.Text="▼ DESCER"
+padDown.TextColor3=Color3.fromRGB(255,255,255)
+padDown.Font=Enum.Font.GothamBold
+padDown.TextSize=13
+padDown.AutoButtonColor=false
+padDown.Parent=pad
+padRound(padDown,12)
 
 padUp.InputBegan:Connect(function(i)
 if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
 flyUp=true
-padUp.BackgroundTransparency=0.2
+padUp.BackgroundTransparency=0.05
 end
 end)
 padUp.InputEnded:Connect(function()
 flyUp=false
-padUp.BackgroundTransparency=0.45
+padUp.BackgroundTransparency=0.25
 end)
 padDown.InputBegan:Connect(function(i)
 if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
 flyDown=true
-padDown.BackgroundTransparency=0.2
+padDown.BackgroundTransparency=0.05
 end
 end)
 padDown.InputEnded:Connect(function()
 flyDown=false
-padDown.BackgroundTransparency=0.45
+padDown.BackgroundTransparency=0.25
 end)
 
 task.spawn(function()
@@ -1603,6 +1621,7 @@ corner(combL,8)
 -- ========== ROLE
 local pgR=newPage("ROLE")
 section(pgR,"AJUDA POR PAPEL")
+toggle(pgR,"Aimbot cabeca (HS)","headshot")
 toggle(pgR,"Auto mira","aim")
 toggle(pgR,"Auto atirar / golpear","autofire")
 toggle(pgR,"Auto kill (TP + golpe)","autokill")
@@ -2099,6 +2118,7 @@ sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
 -- ROLE
 local r1=g(T.ROLE,"Ajuda por papel")
 lbl(r1,"deteccao automatica: se voce for sheriff mira no assassino, se for assassino mira em innocent/sheriff")
+tog(r1,"headshot","Aimbot cabeca (HS)",cfg.headshot)
 tog(r1,"aim","Auto mira",cfg.aim)
 tog(r1,"autofire","Auto atirar / golpear",cfg.autofire)
 tog(r1,"autokill","Auto kill (teleporte + golpe)",cfg.autokill)
