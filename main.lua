@@ -1,7 +1,7 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
-local NIGHT_VER="6.6"
+local NIGHT_VER="6.7"
 print("[NIGHT] v"..NIGHT_VER.." iniciando")
 
 local ok, err = pcall(function()
@@ -45,8 +45,8 @@ Title="NIGHT",
 SubTitle="mm2 - mobile · v"..NIGHT_VER,
 TabWidth=150,
 Size=UDim2.fromOffset(
-math.floor(math.min(560,(Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.X or 800)*0.72)),
-math.floor(math.min(470,(Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.Y or 400)*0.86))),
+math.floor(math.min(460,(Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.X or 800)*0.72)),
+math.floor(math.min(430,(Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.Y or 400)*0.86))),
 Acrylic=false,
 Theme="Dark",
 MinimizeKey=Enum.KeyCode.RightControl,
@@ -727,6 +727,7 @@ end
 end
 
 local espAcc=0
+task.delay(1.5,function()
 RunService.RenderStepped:Connect(function(dt)
 if not running then return end
 espAcc=espAcc+(dt or 0)
@@ -751,6 +752,7 @@ if not active[pl] then destroyEntry(t); pool[pl]=nil end
 end
 end)
 if not okk then STAT.err=tostring(e) end
+end)
 end)
 -- ================================ MOVIMENTO
 local flyBV=nil
@@ -1180,7 +1182,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.6"
+local VERSION="6.7"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
@@ -3541,6 +3543,7 @@ task.delay(14,function() if toast then toast:Destroy() end end)
 end
 print("[NIGHT] ui pronta")
 log("Night v5 carregado")
+log("ui build: "..math.floor((os.clock()-uiT0)*1000).."ms")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
@@ -3548,6 +3551,7 @@ end
 end
 
 if FLUENT_OK then
+local uiT0=os.clock()
 local W=FLUENT_WINDOW
 local function sec(t,name,right)
 if not t then return nil end
@@ -3576,35 +3580,6 @@ local okk=pcall(function() el=group:AddToggle(key,info) end)
 if not okk then pcall(function() el=group:AddToggle(info) end) end
 if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
-local function bindTouchSlider(el,minv,maxv)
-if not el or not el.Frame then return end
-local frame=el.Frame
-local function update(px)
-local ax,aw=frame.AbsolutePosition.X,frame.AbsoluteSize.X
-local rx=ax+aw-160
-local ratio=math.clamp((px-rx)/150,0,1)
-local value=minv+ratio*(maxv-minv)
-pcall(function() el:SetValue(value) end)
-end
-local dragging=false
-frame.InputBegan:Connect(function(i)
-if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
-dragging=true
-update(i.Position.X)
-end
-end)
-UIS.InputChanged:Connect(function(i)
-if dragging and (i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseMovement) then
-update(i.Position.X)
-end
-end)
-UIS.InputEnded:Connect(function(i)
-if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
-dragging=false
-end
-end)
-end
-
 local function sld(group,key,title,minv,maxv,def,cb)
 if not group then return end
 local info={
@@ -3621,10 +3596,7 @@ end,
 local el
 local okk=pcall(function() el=group:AddSlider(key,info) end)
 if not okk then pcall(function() el=group:AddSlider(info) end) end
-if el then
-LBLREG[#LBLREG+1]={el=el,key=title}
-bindTouchSlider(el,minv,maxv)
-end
+if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
 local function btn(group,title,cb)
 if not group then return end
@@ -3699,6 +3671,7 @@ end
 
 local function addTab(name,icon)
 local okk,res=pcall(function() return W:AddTab({Title=name,Icon=icon}) end)
+if okk and res then log("ui: tab "..name) end
 if okk and res then return res end
 local okk2,res2=pcall(function() return W:AddTab(name,icon) end)
 if okk2 and res2 then return res2 end
@@ -3739,7 +3712,6 @@ tog(e3,"spline","Snapline",cfg.spline)
 tog(e3,"dot","Ponto na cabeca",cfg.dot)
 local e4=g(T.ESP,"Corpo")
 tog(e4,"chams","Chams",cfg.chams)
-tog(e4,"byrole","Cor por role",cfg.byrole)
 local e5=g(T.ESP,"Perigo")
 tog(e5,"reveal","Revelar assassino",cfg.reveal)
 local eC=g(T.ESP,"Cores por papel")
@@ -3767,7 +3739,6 @@ log("rastro: "..v)
 end)
 local e6R=gR(T.ESP,"Ajuste")
 sld(e6R,"maxdist","Distancia maxima",200,4000,cfg.maxdist)
-sld(e6R,"thickness","Espessura",1,5,cfg.thickness)
 local e7R=gR(T.ESP,"Status")
 btn(e7R,"Diagnostico ESP",function() espDebug() end)
 local function updStatus()
@@ -4026,21 +3997,7 @@ pcall(function() if padGui then padGui:Destroy() end end)
 pcall(function() if Fluent then Fluent:Destroy() end end)
 end)
 local s3R=gR(T.CONFIG,"Tamanho")
-local function setUIScale(v)
-local root=W.Root
-if not root then return end
-local us=root:FindFirstChildOfClass("UIScale")
-if not us then
-us=Instance.new("UIScale")
-us.Parent=root
-end
-us.Scale=v
-log("escala do menu: "..v)
-end
-btn(s3R,"Pequeno",function() setUIScale(0.7) end)
-btn(s3R,"Medio",function() setUIScale(0.85) end)
-btn(s3R,"Grande",function() setUIScale(1) end)
-setUIScale(0.85)
+
 
 local s2R=gR(T.CONFIG,"Tema")
 btn(s2R,"Escuro",function() pcall(function() Fluent:SetTheme("Dark") end) end)
@@ -4053,13 +4010,13 @@ btn(s2R,"Rosa",function() pcall(function() Fluent:SetTheme("Rose") end) end)
 do
 local fgui=Instance.new("ScreenGui")
 fgui.Name="NightToggle"; fgui.IgnoreGuiInset=true; fgui.ResetOnSpawn=false
-fgui.DisplayOrder=95
+fgui.DisplayOrder=1000
 pcall(function() fgui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
 if not fgui.Parent then fgui.Parent=LP:WaitForChild("PlayerGui") end
 
 local fb=Instance.new("TextButton")
-fb.Size=UDim2.fromOffset(44,44)
-fb.Position=UDim2.new(0,12,0.5,-22)
+fb.Size=UDim2.fromOffset(42,42)
+fb.Position=UDim2.new(1,-54,0,8)
 fb.BackgroundColor3=Color3.fromRGB(24,28,36)
 fb.BackgroundTransparency=0.1
 fb.BorderSizePixel=0
@@ -4095,6 +4052,7 @@ pcall(checkUpdate,true)
 end)
 end
 
+log("ui build: "..math.floor((os.clock()-uiT0)*1000).."ms")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
