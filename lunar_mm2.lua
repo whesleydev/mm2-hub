@@ -38,7 +38,7 @@ FLUENT_WINDOW=Fluent:CreateWindow({
 Title="NIGHT",
 SubTitle="mm2 - mobile",
 TabWidth=150,
-Size=UDim2.fromOffset(560,420),
+Size=UDim2.fromOffset(470,340),
 Acrylic=false,
 Theme="Dark",
 MinimizeKey=Enum.KeyCode.RightControl,
@@ -2162,14 +2162,61 @@ pcall(clearESP); pcall(clearCoins); pcall(stopFly)
 pcall(function() if padGui then padGui:Destroy() end end)
 pcall(function() if Fluent then Fluent:Destroy() end end)
 end)
+local s3R=gR(T.CONFIG,"Tamanho")
+local function setUIScale(v)
+local root=W.Root
+if not root then return end
+local us=root:FindFirstChildOfClass("UIScale")
+if not us then
+us=Instance.new("UIScale")
+us.Parent=root
+end
+us.Scale=v
+log("escala do menu: "..v)
+end
+btn(s3R,"Pequeno",function() setUIScale(0.8) end)
+btn(s3R,"Medio",function() setUIScale(1) end)
+btn(s3R,"Grande",function() setUIScale(1.15) end)
+
 local s2R=gR(T.CONFIG,"Tema")
 btn(s2R,"Escuro",function() pcall(function() Fluent:SetTheme("Dark") end) end)
 btn(s2R,"Ametista",function() pcall(function() Fluent:SetTheme("Amethyst") end) end)
 btn(s2R,"Rosa",function() pcall(function() Fluent:SetTheme("Rose") end) end)
 
+do
+local fgui=Instance.new("ScreenGui")
+fgui.Name="NightToggle"; fgui.IgnoreGuiInset=true; fgui.ResetOnSpawn=false
+fgui.DisplayOrder=95
+pcall(function() fgui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
+if not fgui.Parent then fgui.Parent=LP:WaitForChild("PlayerGui") end
+
+local fb=Instance.new("TextButton")
+fb.Size=UDim2.fromOffset(44,44)
+fb.Position=UDim2.new(0,12,0.5,-22)
+fb.BackgroundColor3=Color3.fromRGB(24,28,36)
+fb.BackgroundTransparency=0.1
+fb.BorderSizePixel=0
+fb.Text="N"
+fb.Font=Enum.Font.GothamBlack
+fb.TextSize=18
+fb.TextColor3=Color3.fromRGB(150,186,255)
+fb.Parent=fgui
+local fc=Instance.new("UICorner"); fc.CornerRadius=UDim.new(1,0); fc.Parent=fb
+local fs=Instance.new("UIStroke")
+fs.Color=Color3.fromRGB(120,150,205); fs.Thickness=1.2; fs.Transparency=0.35; fs.Parent=fb
+
+local function toggleWin()
+local okk=pcall(function() W:Minimize() end)
+if not okk then
+pcall(function() W.Root.Visible=not W.Root.Visible end)
+end
+end
+fb.Activated:Connect(toggleWin)
+end
+
 if Fluent then
 pcall(function()
-Fluent:Notify({Title="NIGHT",Content="carregado | drawing: "..(HAS_DRAWING and "sim" or "nao"),Duration=6})
+Fluent:Notify({Title="NIGHT",Content="carregado | botao N abre/fecha o menu",Duration=6})
 end)
 end
 end
