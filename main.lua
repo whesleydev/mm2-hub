@@ -1,7 +1,7 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
-local NIGHT_VER="7.1"
+local NIGHT_VER="7.2"
 print("[NIGHT] v"..NIGHT_VER.." iniciando")
 
 local ok, err = pcall(function()
@@ -70,7 +70,7 @@ local Camera=Workspace.CurrentCamera
 
 -- diag: mostra o ultimo passo na tela (some em 12s)
 local DIAG_LBL=nil
-pcall(function()
+if (getgenv and getgenv().NIGHT_DIAG) then pcall(function()
 local dg=Instance.new("ScreenGui")
 dg.Name="NightDiag"; dg.IgnoreGuiInset=true; dg.ResetOnSpawn=false
 dg.DisplayOrder=2000
@@ -94,7 +94,7 @@ l.Text="[NIGHT] boot"
 l.Parent=f
 DIAG_LBL=l
 task.delay(12,function() pcall(function() dg:Destroy() end) end)
-end)
+end) end
 
 local ENV=getgenv and getgenv() or _G
 local ONLY_UI=ENV.NIGHT_ONLY_UI==true
@@ -1218,7 +1218,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="7.1"
+local VERSION="7.2"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
@@ -2440,6 +2440,7 @@ end
 
 local function cpick(group,key,title,def)
 if not group then return end
+if ENV.NIGHT_NO_COLORPICKER then return end
 local info={
 Title=T(title),
 Default=def or cfg[key] or Color3.new(1,1,1),
@@ -2464,6 +2465,12 @@ local okk3,res3=pcall(function() return W:AddTab(name) end)
 if okk3 then return res3 end
 return nil
 end
+local PAGES=ENV.NIGHT_PAGES
+local function page(n)
+if not PAGES then return true end
+for _,v in ipairs(PAGES) do if v==n then return true end end
+return false
+end
 local T={}
 T.ESP=addTab("Alvos","eye")
 T.MOV=addTab("Mov","move")
@@ -2478,6 +2485,7 @@ T.ROLE=addTab("Role","sword")
 T.EXP=addTab("Exploits","flask-conical")
 
 -- ALVOS
+if page("esp") then
 local e1=g(T.ESP,"Nomes")
 tog(e1,"name","Nome",cfg.name)
 tog(e1,"role","Role",cfg.role)
@@ -2553,7 +2561,10 @@ log("teste criado")
 task.delay(6,function() bb:Destroy() end)
 end)
 
+end
+
 -- MOV
+if page("mov") then
 local m1=g(T.MOV,"Velocidade")
 sld(m1,"walkspeed","WalkSpeed",16,500,cfg.walkspeed)
 sld(m1,"jumppower","JumpPower",50,500,cfg.jumppower)
@@ -2572,7 +2583,10 @@ tog(m4,"ghost","Ghost",cfg.ghost)
 local m5R=gR(T.MOV,"Teleporte")
 lbl(m5R,"teleporte por player agora fica na aba Player")
 
+end
+
 -- ANTI
+if page("anti") then
 local a1=g(T.ANTI,"Protecao")
 tog(a1,"antiafk","Anti AFK",cfg.antiafk)
 tog(a1,"antivoid","Anti Void",cfg.antivoid)
@@ -2582,7 +2596,10 @@ lbl(a2R,"Anti AFK: input a cada 55s")
 lbl(a2R,"Anti Void: volta pra ultima posicao")
 lbl(a2R,"Anti Fling: zera velocidade > 600")
 
+end
+
 -- FARM
+if page("farm") then
 local f1=g(T.FARM,"Moeda")
 tog(f1,"coin_esp","Coin ESP",cfg.coin_esp)
 tog(f1,"autocollect","Auto coletar",cfg.autocollect)
@@ -2614,7 +2631,10 @@ end
 if best then collectAt(best); log("coletando a "..math.floor(bd)) end
 end)
 
+end
+
 -- COMBAT
+if page("combat") then
 local c1=g(T.COMBAT,"Arma")
 tog(c1,"autoequip","Auto equipar",cfg.autoequip)
 tog(c1,"autoswing","Auto golpe",cfg.autoswing)
@@ -2659,7 +2679,10 @@ local c2=g(T.COMBAT,"Fuga")
 tog(c2,"escape","Fugir do assassino",cfg.escape)
 sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
 
+end
+
 -- ROLE
+if page("role") then
 local r1=g(T.ROLE,"Ajuda por papel")
 lbl(r1,"deteccao automatica: se voce for sheriff mira no assassino, se for assassino mira em innocent/sheriff")
 tog(r1,"autokill","Auto kill (teleporte + golpe)",cfg.autokill)
@@ -2671,7 +2694,10 @@ log("meu papel: "..getRole(LP))
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
 
+end
+
 -- PLAYER
+if page("player") then
 local p1=g(T.PLAYER,"Servidor")
 btn(p1,"Lista de players",function() openPlayerList() end)
 btn(p1,"Descobrir funcoes",function() discoverFunctions() end)
@@ -2694,7 +2720,10 @@ end)
 local p2R=gR(T.PLAYER,"Info")
 lbl(p2R,"knife = Murderer | gun = Sheriff")
 
+end
+
 -- LOGS
+if page("logs") then
 local l1=g(T.LOGS,"Terminal")
 lbl(l1,"tudo vai pro console tambem")
 btn(l1,"Copiar logs",function()
@@ -2707,7 +2736,10 @@ btn(l2R,"Logar jogadores",function()
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
 
+end
+
 -- DUMP
+if page("dump") then
 local d1=g(T.DUMP,"Remotes")
 inp(d1,"dump_filter","Filtro","")
 btn(d1,"Listar remotes",function() dumpRemotes(cfg.dump_filter or "") end)
@@ -2734,7 +2766,10 @@ log("instalado:"..tostring(HOOK.installed).." log:"..tostring(HOOK.on).." silent
 end)
 btn(d2,"Limpar logs",function() LOGS={} end)
 
+end
+
 -- CONFIG
+if page("config") then
 local langBox=g(T.CONFIG,"Idioma")
 drop(langBox,"lang","Idioma",{"Portugues","English","Espanol","Francais","Italiano","Deutsch","Russian","Chinese"},"Portugues",function(v)
 if v=="English" then LANG="en"
@@ -2830,6 +2865,7 @@ end)
 end
 end
 
+end
 if cfg.autoupdate then
 task.spawn(function()
 task.wait(8)
