@@ -1,7 +1,7 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
-local NIGHT_VER="7.0"
+local NIGHT_VER="7.1"
 print("[NIGHT] v"..NIGHT_VER.." iniciando")
 
 local ok, err = pcall(function()
@@ -96,7 +96,12 @@ DIAG_LBL=l
 task.delay(12,function() pcall(function() dg:Destroy() end) end)
 end)
 
+local ENV=getgenv and getgenv() or _G
+local ONLY_UI=ENV.NIGHT_ONLY_UI==true
+local SKIP={}
+for _,k in ipairs({"esp","mov","anti","farm","combat","extra","pad","diag"}) do SKIP[k]=ENV["NIGHT_SKIP_"..string.upper(k)]==true end
 local running=true
+if ONLY_UI then running=false end
 _G.NIGHT_VERSION=NIGHT_VER
 local LOGS={}
 local function log(msg)
@@ -105,6 +110,7 @@ local t=os.date("*t")
 LOGS[#LOGS+1]=string.format("%02d:%02d:%02d  %s",t.hour,t.min,t.sec,s)
 if #LOGS>1200 then table.remove(LOGS,1) end
 print("[NIGHT] "..s)
+if writefile then pcall(writefile,"night_boot.txt",table.concat(LOGS,"\n")) end
 if DIAG_LBL and DIAG_LBL.Parent then pcall(function() DIAG_LBL.Text="[NIGHT] "..s:sub(1,40) end) end
 end
 local function try(f,...)
@@ -759,6 +765,7 @@ local espAcc=0
 task.delay(1.5,function()
 RunService.RenderStepped:Connect(function(dt)
 if not running then return end
+if not running then return end
 espAcc=espAcc+(dt or 0)
 local hz=cfg.esp_hz or 0
 if hz>0 and espAcc<1/hz then return end
@@ -1211,7 +1218,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="7.0"
+local VERSION="7.1"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
