@@ -1,6 +1,8 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
+print("[NIGHT] v5 iniciando")
+
 local ok, err = pcall(function()
 
 local Players   = game:GetService("Players")
@@ -14,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Fluent=nil
 local FLUENT_WINDOW=nil
 local FLUENT_ERR=""
+print("[NIGHT] carregando fluent...")
 do
 local urls={
 "https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua",
@@ -1879,6 +1882,7 @@ if cg then pcall(translateTree,cg) end
 for _,fn in ipairs(CANVASBIND) do pcall(fn) end
 end
 
+print("[NIGHT] fluent_ok="..tostring(FLUENT_OK))
 -- ================================ UI
 if not FLUENT_OK then
 local blur=Instance.new("BlurEffect")
@@ -2743,8 +2747,7 @@ button(pgD,"Copiar lista",function()
 local list=dumpRemotes(cfg.dump_filter or "")
 local out={}
 for _,d in ipairs(list) do out[#out+1]=d:GetFullName() end
-if setclipboard then pcall(setclipboard,table.concat(out,"
-")) end
+if setclipboard then pcall(setclipboard,table.concat(out,"\n")) end
 log("lista copiada ("..#out..")")
 end)
 section(pgD,"HOOK (SILENT AIM)")
@@ -2963,7 +2966,8 @@ toast.Parent=gui
 corner(toast,8)
 task.delay(14,function() if toast then toast:Destroy() end end)
 end
-log("Night v4 carregado")
+print("[NIGHT] ui pronta")
+log("Night v5 carregado")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
@@ -3456,6 +3460,7 @@ log("ui: "..(FLUENT_OK and "fluent" or ("night | fluent falhou: "..tostring(FLUE
 
 end)
 
+print("[NIGHT] fim ok="..tostring(ok)..(ok and "" or (" erro="..tostring(err))))
 if not ok then
 warn("[NIGHT] erro fatal: "..tostring(err))
 local Players2=game:GetService("Players")
