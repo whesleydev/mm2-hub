@@ -9,6 +9,7 @@ local UIS       = game:GetService("UserInputService")
 local Lighting  = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
+local TweenService = game:GetService("TweenService")
 
 local t0=os.clock()
 while not Players.LocalPlayer and os.clock()-t0<10 do task.wait(0.1) end
@@ -720,7 +721,11 @@ end
 local function collectAt(part)
 local ch,root=myChar()
 if not ch or not root or not part then return end
+local d=(part.Position-root.Position).Magnitude
+if d>6 then
 ch:PivotTo(CFrame.new(part.Position+Vector3.new(0,2.5,0)))
+task.wait(0.06)
+end
 if firetouchinterest then
 pcall(firetouchinterest,part,root,0)
 pcall(firetouchinterest,part,root,1)
@@ -832,8 +837,8 @@ pcall(function() gui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") 
 if not gui.Parent then gui.Parent=LP:WaitForChild("PlayerGui") end
 
 local main=Instance.new("Frame")
-main.Size=UDim2.fromOffset(352,470)
-main.Position=UDim2.new(0.5,-176,0.5,-235)
+main.Size=UDim2.fromOffset(322,430)
+main.Position=UDim2.new(0.5,-161,0.5,-215)
 main.BackgroundColor3=THEME.bg
 main.BackgroundTransparency=0.05
 main.BorderSizePixel=0
@@ -907,7 +912,7 @@ end
 end)
 
 local sidebar=Instance.new("Frame")
-sidebar.Size=UDim2.new(0,84,1,-46)
+sidebar.Size=UDim2.new(0,80,1,-46)
 sidebar.Position=UDim2.fromOffset(0,46)
 sidebar.BackgroundTransparency=1
 sidebar.Parent=main
@@ -921,14 +926,14 @@ sp.PaddingRight=UDim.new(0,5)
 sp.Parent=sidebar
 
 local content=Instance.new("Frame")
-content.Size=UDim2.new(1,-96,1,-86)
-content.Position=UDim2.fromOffset(92,52)
+content.Size=UDim2.new(1,-90,1,-84)
+content.Position=UDim2.fromOffset(86,50)
 content.BackgroundTransparency=1
 content.Parent=main
 
 local footer=Instance.new("TextLabel")
-footer.Size=UDim2.new(1,-100,0,24)
-footer.Position=UDim2.new(0,92,1,-28)
+footer.Size=UDim2.new(1,-94,0,22)
+footer.Position=UDim2.new(0,86,1,-26)
 footer.BackgroundTransparency=1
 footer.Font=Enum.Font.Code
 footer.TextSize=9
@@ -1478,6 +1483,32 @@ section(pgS,"VISUAL")
 toggle(pgS,"Blur iOS","blur",function(on)
 if blur then blur.Enabled=(on and main.Visible) end
 end)
+section(pgS,"TAMANHO")
+local sizeRow=Instance.new("Frame")
+sizeRow.Size=UDim2.new(1,0,0,30)
+sizeRow.BackgroundTransparency=1
+sizeRow.Parent=pgS
+local sx2=0
+for _,sz in ipairs({{"P",0.85},{"M",1.0},{"G",1.15}}) do
+local b=Instance.new("TextButton")
+b.Size=UDim2.fromOffset(90,28)
+b.Position=UDim2.fromOffset(sx2,0)
+b.BackgroundColor3=Color3.fromRGB(39,45,59)
+b.BorderSizePixel=0
+b.Text=sz[1]
+b.Font=Enum.Font.GothamBold
+b.TextSize=11
+b.TextColor3=THEME.text
+b.Parent=sizeRow
+corner(b,7)
+local target=sz[2]
+b.Activated:Connect(function()
+TweenService:Create(scale,TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Scale=target}):Play()
+log("escala do menu: "..target)
+end)
+sx2=sx2+94
+end
+
 section(pgS,"SISTEMA")
 button(pgS,"Reset ESP",function() clearESP(); clearCoins(); log("reset") end,Color3.fromRGB(70,50,50))
 button(pgS,"Desligar tudo",function()
@@ -1503,13 +1534,65 @@ corner(float,23)
 local fst=Instance.new("UIStroke")
 fst.Color=THEME.line; fst.Thickness=1.2; fst.Transparency=0.3; fst.Parent=float
 
+local scale=Instance.new("UIScale")
+scale.Scale=1
+scale.Parent=main
+
 local open=true
-local function setOpen(v)
-open=v
-main.Visible=v
-if blur then blur.Enabled=(v and cfg.blur) end
+local animating=false
+
+local function tween(obj,time,props,style)
+local ti=TweenInfo.new(time,style or Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+local t=TweenService:Create(obj,ti,props)
+t:Play()
+return t
 end
-float.Activated:Connect(function() setOpen(not open) end)
+
+local function playIn()
+scale.Scale=0.86
+main.BackgroundTransparency=1
+header.BackgroundTransparency=1
+main.Visible=true
+tween(scale,0.42,{Scale=1},Enum.EasingStyle.Back)
+tween(main,0.30,{BackgroundTransparency=0.05})
+tween(header,0.30,{BackgroundTransparency=0.12})
+if blur and cfg.blur then
+blur.Size=0
+blur.Enabled=true
+tween(blur,0.45,{Size=20},Enum.EasingStyle.Sine)
+end
+end
+
+local function playOut()
+if blur then
+tween(blur,0.25,{Size=0},Enum.EasingStyle.Sine)
+end
+tween(scale,0.22,{Scale=0.9},Enum.EasingStyle.Quad)
+local t=tween(main,0.22,{BackgroundTransparency=1},Enum.EasingStyle.Quad)
+t.Completed:Connect(function()
+if not open then main.Visible=false end
+end)
+end
+
+local function setOpen(v)
+if animating then return end
+open=v
+if v then
+playIn()
+else
+playOut()
+end
+if blur and not v then
+task.delay(0.3,function()
+if not open and blur then blur.Enabled=false end
+end)
+end
+end
+
+float.Activated:Connect(function()
+if animating then return end
+setOpen(not open)
+end)
 minBtn.Activated:Connect(function() setOpen(false) end)
 
 -- ========== LOOP UI
@@ -1541,7 +1624,9 @@ end
 end)
 
 selectTab("ESP")
-setOpen(true)
+main.Visible=false
+open=false
+task.delay(0.15,function() setOpen(true) end)
 log("Night v4 carregado")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
