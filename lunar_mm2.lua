@@ -104,6 +104,12 @@ autofarm=false,undery=-55,travel="tp",farmsafe=true,farmradius=80,
 -- combat
 autoequip=false,autoswing=false,escape=false,escape_radius=45,
 aim=false,autofire=false,autokill=false,fleesheriff=false,aimdist=250,killdist=16,headshot=true,
+aimstyle="Cabeca",aimsmooth=50,
+hitboxex=false,hitboxscale=2,hitboxparts="Cabeca",hitboxmurderer=true,
+killaura=false,killaura_radius=10,reach=false,reach_size=1.5,
+notifymurderer=false,flingmurderer=false,autogun=false,
+follow=false,follow_target=nil,
+farmhover=true,farmhide_dist=30,collect_dist=12,
 -- ui
 blur=true,
 }
@@ -198,7 +204,8 @@ local function poolOf(pl)
 local t=pool[pl]
 if not t then
 t={bill=nil,nameL=nil,distL=nil,hpb=nil,hpf=nil,tag=nil,hl=nil,
-   skel={},edges={},corners={},box=nil,dot=nil,spline=nil}
+   skel={},edges={},corners={},box=nil,dot=nil,spline=nil,
+   boxAlt=nil,boxAltStroke=nil}
 pool[pl]=t
 end
 return t
@@ -318,6 +325,19 @@ tg.BackgroundTransparency=1; tg.Size=UDim2.new(1,0,0,13); tg.Position=UDim2.from
 tg.Font=Enum.Font.GothamBold; tg.TextSize=10; tg.TextColor3=Color3.fromRGB(255,110,110)
 tg.TextStrokeTransparency=0.3; tg.Text=""; tg.Parent=bb
 
+local bx=Instance.new("Frame")
+bx.BackgroundTransparency=1
+bx.BorderSizePixel=0
+bx.Size=UDim2.fromOffset(46,54)
+bx.Position=UDim2.new(0.5,-23,0,0)
+bx.Visible=false
+bx.Parent=bb
+local bs=Instance.new("UIStroke")
+bs.Transparency=0
+bs.Thickness=1.5
+bs.Parent=bx
+t.boxAlt=bx; t.boxAltStroke=bs
+
 t.bill=bb; t.nameL=nm; t.distL=dl; t.hpb=hb; t.hpf=hf; t.tag=tg
 return bb
 end
@@ -405,7 +425,20 @@ elseif t.hl then
 t.hl.Enabled=false
 end
 
-if not HAS_DRAWING then return end
+if t.boxAlt and HAS_DRAWING then t.boxAlt.Visible=false end
+if not HAS_DRAWING then
+if t.boxAlt then
+local wantBox=(cfg.box=="caixa" or cfg.box=="3d" or cfg.box=="cantos" or hunted)
+if wantBox and showBill and t.bill then
+t.boxAlt.Visible=true
+t.boxAltStroke.Color=col
+t.boxAltStroke.Thickness=math.max(cfg.thickness,1)
+else
+t.boxAlt.Visible=false
+end
+end
+return
+end
 local mn,mx=bodyLimits(ch)
 if not mn then return end
 local minx,miny,maxx,maxy=math.huge,math.huge,-math.huge,-math.huge
@@ -806,14 +839,29 @@ local cam=Workspace.CurrentCamera
 local target,tpos,tdist=pickTarget(me)
 
 if target and tpos then
+local style=cfg.aimstyle or "Cabeca"
+if cfg.headshot==false and style=="Cabeca" then style="Corpo" end
+local tch=target.Character
+local head=tch and partOf(tch,"Head")
+local torso=tch and (partOf(tch,"UpperTorso") or partOf(tch,"Torso"))
 local aimPos=tpos
-if cfg.headshot and target.Character then
-local hd=target.Character:FindFirstChild("Head")
-if hd and hd:IsA("BasePart") then aimPos=hd.Position end
+if style=="Corpo" then
+if torso then aimPos=torso.Position end
+elseif style=="Auto" then
+if tdist<=cfg.aimdist*0.5 and head then
+aimPos=head.Position
+elseif torso then
+aimPos=torso.Position
 end
+else
+if head then aimPos=head.Position end
+end
+local lerpAmt=0.5
+if style=="Insta" then lerpAmt=1
+elseif style=="Suave" then lerpAmt=math.clamp((cfg.aimsmooth or 50)/100,0.1,0.9) end
 if cfg.aim and tdist<=cfg.aimdist then
 local want=CFrame.new(cam.CFrame.Position,aimPos)
-cam.CFrame=cam.CFrame:Lerp(want,0.5)
+cam.CFrame=cam.CFrame:Lerp(want,lerpAmt)
 end
 if cfg.autofire and tdist<=cfg.aimdist then
 local tool=equippedTool(ch)
@@ -852,6 +900,187 @@ end
 end
 end)
 task.wait(0.06)
+end
+end)
+
+-- ================================ HITBOX / EXTRAS / FOLLOW
+local travelToRef
+local HB={orig={}}
+local lastAura=0
+local lastFling=0
+local seenMurderer=false
+
+local function hbParts(pl)
+local t={}
+local ch=pl.Character
+if not ch then return t end
+local mode=cfg.hitboxparts or "Cabeca"
+if mode=="Cabeca" or mode=="Ambos" then
+local h=partOf(ch,"Head")
+if h then t[#t+1]=h end
+end
+if mode=="Corpo" or mode=="Ambos" then
+local c=partOf(ch,"UpperTorso") or partOf(ch,"Torso")
+if c then t[#t+1]=c end
+end
+return t
+end
+
+local function hbRestore()
+for pt,sz in pairs(HB.orig) do
+if pt and pt.Parent then
+pcall(function() pt.Size=sz end)
+end
+end
+HB.orig={}
+end
+
+task.spawn(function()
+while running do
+pcall(function()
+if not cfg.hitboxex then
+if next(HB.orig)~=nil then hbRestore() end
+return
+end
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and pl.Character then
+local hum=pl.Character:FindFirstChildOfClass("Humanoid")
+local okRole=(not cfg.hitboxmurderer) or getRole(pl)=="Murderer"
+if hum and hum.Health>0 and okRole then
+for _,pt in ipairs(hbParts(pl)) do
+if not HB.orig[pt] then HB.orig[pt]=pt.Size end
+local want=HB.orig[pt]*cfg.hitboxscale
+if (pt.Size-want).Magnitude>0.05 then
+pcall(function() pt.Size=want end)
+end
+end
+end
+end
+end
+end)
+task.wait(0.2)
+end
+end)
+
+Players.PlayerRemoving:Connect(function()
+task.defer(hbRestore)
+end)
+
+task.spawn(function()
+while running do
+pcall(function()
+local ch,root=myChar()
+if not ch or not root then return end
+local me=getRole(LP)
+
+if cfg.notifymurderer then
+local mur=nil
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and getRole(pl)=="Murderer" then mur=pl break end
+end
+if mur and not seenMurderer then
+seenMurderer=true
+log("ASSASSINO: "..mur.Name)
+pcall(function()
+local s=Instance.new("Sound")
+s.SoundId="rbxassetid://9118823101"
+s.Volume=1
+s.Parent=game:GetService("SoundService")
+s:Play()
+task.delay(3,function() if s then s:Destroy() end end)
+end)
+if Fluent then
+pcall(function() Fluent:Notify({Title="PERIGO",Content="assassino: "..mur.Name,Duration=6}) end)
+end
+elseif not mur then
+seenMurderer=false
+end
+end
+
+if cfg.killaura then
+local tool=equippedTool(ch)
+local radius=cfg.killaura_radius*(cfg.reach and cfg.reach_size or 1)
+if tool and os.clock()-lastAura>0.45 then
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and pl.Character then
+local hum=pl.Character:FindFirstChildOfClass("Humanoid")
+local hr=pl.Character:FindFirstChild("HumanoidRootPart")
+if hum and hum.Health>0 and hr and (hr.Position-root.Position).Magnitude<=radius then
+lastAura=os.clock()
+pcall(function() tool:Activate() end)
+break
+end
+end
+end
+end
+end
+
+if cfg.flingmurderer and os.clock()-lastFling>1.2 then
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and pl.Character and getRole(pl)=="Murderer" then
+local hr=pl.Character:FindFirstChild("HumanoidRootPart")
+if hr and (hr.Position-root.Position).Magnitude<18 then
+lastFling=os.clock()
+local dir=hr.Position-root.Position
+if dir.Magnitude<0.5 then dir=Vector3.new(1,1,1) end
+hr.AssemblyLinearVelocity=dir.Unit*80+Vector3.new(0,60,0)
+log("fling -> "..pl.Name)
+end
+end
+end
+end
+
+if cfg.autogun and not equippedTool(ch) then
+local best,bd=nil,60
+for _,d in ipairs(Workspace:GetDescendants()) do
+if d:IsA("Tool") then
+local h=d:FindFirstChildWhichIsA("BasePart",true)
+if h then
+local dist=(h.Position-root.Position).Magnitude
+if dist<bd then best,bd=d,dist end
+end
+end
+end
+if best then
+local h=best:FindFirstChildWhichIsA("BasePart",true)
+local hum=ch:FindFirstChildOfClass("Humanoid")
+if h and hum then
+if travelToRef then travelToRef(h.Position,cfg.travel) end
+pcall(function() hum:EquipTool(best) end)
+log("pegou arma: "..best.Name)
+end
+end
+end
+end)
+task.wait(0.15)
+end
+end)
+
+task.spawn(function()
+while running do
+pcall(function()
+if not cfg.follow then return end
+local tgt=cfg.follow_target
+local ch,root=myChar()
+if not ch or not root then return end
+if not tgt or not tgt.Parent or not tgt.Character then
+cfg.follow=false
+log("perseguir: alvo saiu")
+return
+end
+local hum=tgt.Character:FindFirstChildOfClass("Humanoid")
+local hr=tgt.Character:FindFirstChild("HumanoidRootPart")
+if not hum or hum.Health<=0 or not hr then
+cfg.follow=false
+log("perseguir: alvo morreu")
+return
+end
+local d=(hr.Position-root.Position).Magnitude
+if d>8 and travelToRef then
+travelToRef(hr.Position,cfg.travel)
+end
+end)
+task.wait(0.25)
 end
 end)
 
@@ -940,7 +1169,7 @@ r.Parent=sf
 local rc=Instance.new("UICorner"); rc.CornerRadius=UDim.new(0,8); rc.Parent=r
 
 local l=Instance.new("TextLabel")
-l.Size=UDim2.new(1,-120,1,0)
+l.Size=UDim2.new(1,-180,1,0)
 l.Position=UDim2.fromOffset(8,0)
 l.BackgroundTransparency=1
 l.Text=pl.Name.."  ["..getRole(pl).."]"
@@ -950,9 +1179,35 @@ l.TextXAlignment=Enum.TextXAlignment.Left
 l.TextColor3=roleColor(getRole(pl))
 l.Parent=r
 
+local fw=Instance.new("TextButton")
+fw.Size=UDim2.fromOffset(50,26)
+fw.Position=UDim2.new(1,-170,0.5,-13)
+fw.BackgroundColor3=Color3.fromRGB(70,60,110)
+fw.BorderSizePixel=0
+fw.Text="seguir"
+fw.Font=Enum.Font.GothamBold
+fw.TextSize=9
+fw.TextColor3=Color3.new(1,1,1)
+fw.Parent=r
+local fwc=Instance.new("UICorner"); fwc.CornerRadius=UDim.new(0,6); fwc.Parent=fw
+fw.Activated:Connect(function()
+if cfg.follow and cfg.follow_target==pl then
+cfg.follow=false
+cfg.follow_target=nil
+fw.Text="seguir"
+log("perseguir: parado")
+else
+cfg.follow_target=pl
+cfg.follow=true
+fw.Text="parar"
+log("perseguir: "..pl.Name)
+end
+end)
+if cfg.follow and cfg.follow_target==pl then fw.Text="parar" end
+
 local tp=Instance.new("TextButton")
-tp.Size=UDim2.fromOffset(52,26)
-tp.Position=UDim2.new(1,-112,0.5,-13)
+tp.Size=UDim2.fromOffset(46,26)
+tp.Position=UDim2.new(1,-114,0.5,-13)
 tp.BackgroundColor3=Color3.fromRGB(40,70,110)
 tp.BorderSizePixel=0
 tp.Text="TP"
@@ -971,8 +1226,8 @@ end
 end)
 
 local vb=Instance.new("TextButton")
-vb.Size=UDim2.fromOffset(48,26)
-vb.Position=UDim2.new(1,-56,0.5,-13)
+vb.Size=UDim2.fromOffset(40,26)
+vb.Position=UDim2.new(1,-62,0.5,-13)
 vb.BackgroundColor3=Color3.fromRGB(40,44,56)
 vb.BorderSizePixel=0
 vb.Text="ver"
@@ -996,7 +1251,7 @@ disc.Size=UDim2.new(1,-16,0,30)
 disc.Position=UDim2.new(0,8,1,-40)
 disc.BackgroundColor3=Color3.fromRGB(46,74,52)
 disc.BorderSizePixel=0
-disc.Text="Descobrir funcoes (ativa na partida)"
+disc.Text=T("Descobrir funcoes").." (ativa na partida)"
 disc.Font=Enum.Font.GothamBold
 disc.TextSize=11
 disc.TextColor3=Color3.new(1,1,1)
@@ -1033,23 +1288,39 @@ end
 return
 end
 if mode=="fly" then
+local hum=ch:FindFirstChildOfClass("Humanoid")
 local bv=Instance.new("BodyVelocity")
 bv.MaxForce=Vector3.new(1e6,1e6,1e6)
 bv.P=9000
 bv.Parent=root
+if hum then
+hum.PlatformStand=true
+hum.WalkSpeed=0
+end
+local saved={}
+for _,pp in ipairs(ch:GetDescendants()) do
+if pp:IsA("BasePart") then
+saved[pp]=pp.CanCollide
+pp.CanCollide=false
+end
+end
 local t0=os.clock()
-while running and (pos-root.Position).Magnitude>5 and os.clock()-t0<6 do
+local lim=math.clamp(cfg.flyspeed,20,45)
+while running and (pos-root.Position).Magnitude>3 and os.clock()-t0<8 do
 local dir=pos-root.Position
 if dir.Magnitude>0.1 then
-bv.Velocity=dir.Unit*math.min(math.max(cfg.flyspeed,20),45)
+bv.Velocity=dir.Unit*math.min(lim,math.max(dir.Magnitude*3,8))
 end
-for _,pp in ipairs(ch:GetDescendants()) do
-if pp:IsA("BasePart") then pp.CanCollide=false end
-end
-task.wait(0.05)
+task.wait(0.04)
 end
 bv:Destroy()
-ch:PivotTo(CFrame.new(pos+Vector3.new(0,2.5,0)))
+for pp,cc in pairs(saved) do
+if pp and pp.Parent then pp.CanCollide=cc end
+end
+if hum then
+hum.PlatformStand=false
+hum.WalkSpeed=cfg.walkspeed
+end
 return
 end
 if hum then
@@ -1061,6 +1332,8 @@ end
 end
 end
 
+travelToRef=travelTo
+
 local function collectAt(part)
 local ch,root=myChar()
 if not ch or not root or not part then return end
@@ -1071,10 +1344,14 @@ pcall(firetouchinterest,part,root,1)
 end
 end
 
-local function goUnder()
-local ch=myChar()
+local function goUnder(y)
+local ch,root=myChar()
 if not ch then return end
-ch:PivotTo(CFrame.new(Vector3.new(0,cfg.undery,0)))
+local x,z=0,0
+if root then
+x,z=root.Position.X,root.Position.Z
+end
+ch:PivotTo(CFrame.new(Vector3.new(x,(y or cfg.undery),z)))
 end
 
 -- ciclo do auto farm: subsolo -> espera moeda -> coleta tudo -> volta
@@ -1093,7 +1370,7 @@ if root2 then
 for _,pl in ipairs(Players:GetPlayers()) do
 if pl~=LP and pl.Character and getRole(pl)=="Murderer" then
 local hr=pl.Character:FindFirstChild("HumanoidRootPart")
-if hr and (hr.Position-root2.Position).Magnitude<cfg.farmradius then
+if hr and (hr.Position-root2.Position).Magnitude<cfg.farmhide_dist then
 safe=false
 break
 end
@@ -1129,7 +1406,15 @@ local d=(c.Position-root.Position).Magnitude
 if d<best then nearest,best=c,d end
 end
 if nearest then
+local d=(nearest.Position-root.Position).Magnitude
+if d<=cfg.collect_dist then
+if firetouchinterest and root then
+pcall(firetouchinterest,nearest,root,0)
+pcall(firetouchinterest,nearest,root,1)
+end
+else
 collectAt(nearest)
+end
 end
 end
 task.wait(cfg.collect_delay or 0.2)
@@ -1272,15 +1557,40 @@ zh={["Alvos"]="目标",["Mov"]="移动",["Anti"]="防护",["Farm"]="刷取",["Co
 de={["Alvos"]="Ziele",["Mov"]="Bewegung",["Anti"]="Schutz",["Farm"]="Farmen",["Combat"]="Kampf",["Role"]="Rolle",["Player"]="Spieler",["Logs"]="Logs",["Config"]="Einstellungen",["Nomes"]="Namen",["Caixa"]="Box",["Linhas"]="Linien",["Corpo"]="Korper",["Perigo"]="Gefahr",["Ajuste"]="Feinjustierung",["Status"]="Status",["Velocidade"]="Tempo",["Pulo"]="Sprung",["Voo"]="Flug",["Outros"]="Andere",["Teleporte"]="Teleport",["Protecao"]="Schutz",["Moeda"]="Munzen",["Arma"]="Waffe",["Fuga"]="Flucht",["Servidor"]="Server",["Sistema"]="System",["Tamanho"]="Grosse",["Tema"]="Thema",["Idioma"]="Sprache",["Nome"]="Name",["Distancia"]="Distanz",["Esqueleto"]="Skelett",["Cor por role"]="Farbe nach Rolle",["Revelar assassino"]="Morder zeigen",["Distancia maxima"]="Max Distanz",["Espessura"]="Dicke",["Pulo infinito"]="Unendlich springen",["Velocidade do voo"]="Flugtempo",["Auto coletar"]="Auto sammeln",["Farm seguro"]="Sicheres Farmen",["Aimbot cabeca (HS)"]="Aimbot Kopf",["Auto mira"]="Auto Zielen",["Pequeno"]="Klein",["Medio"]="Mittel",["Grande"]="Gross",["Escuro"]="Dunkel",["Rosa"]="Rosa",["Reset ESP"]="ESP Reset",["Desligar tudo"]="Alles aus"},
 ru={["Alvos"]="Цели",["Mov"]="Движение",["Anti"]="Защита",["Farm"]="Фарм",["Combat"]="Бой",["Role"]="Роль",["Player"]="Игроки",["Logs"]="Логи",["Config"]="Настройки",["Nomes"]="Имена",["Caixa"]="Бокс",["Linhas"]="Линии",["Corpo"]="Тело",["Perigo"]="Опасность",["Ajuste"]="Настройка",["Status"]="Статус",["Velocidade"]="Скорость",["Pulo"]="Прыжок",["Voo"]="Полет",["Outros"]="Прочее",["Teleporte"]="Телепорт",["Protecao"]="Защита",["Moeda"]="Монеты",["Arma"]="Оружие",["Fuga"]="Побег",["Servidor"]="Сервер",["Sistema"]="Система",["Tamanho"]="Размер",["Tema"]="Тема",["Idioma"]="Язык",["Nome"]="Имя",["Distancia"]="Дистанция",["Esqueleto"]="Скелет",["Cor por role"]="Цвет по роли",["Revelar assassino"]="Показать убийцу",["Distancia maxima"]="Макс дистанция",["Espessura"]="Толщина",["Pulo infinito"]="Бесконечный прыжок",["Velocidade do voo"]="Скорость полета",["Auto coletar"]="Авто сбор",["Farm seguro"]="Безопасный фарм",["Aimbot cabeca (HS)"]="Аимбот в голову",["Auto mira"]="Автоприцел",["Pequeno"]="Малый",["Medio"]="Средний",["Grande"]="Большой",["Escuro"]="Темная",["Rosa"]="Роза",["Reset ESP"]="Сброс ESP",["Desligar tudo"]="Выключить все"},
 }
+local I18N_EXTRA={
+en={["MIRA"]="AIM",["Estilo de mira"]="Aim style",["Suavidade"]="Smoothness",["HITBOX INIMIGO"]="ENEMY HITBOX",["Expandir hitbox"]="Expand hitbox",["Tamanho da hitbox"]="Hitbox size",["Parte da hitbox"]="Hitbox part",["Cabeca"]="Head",["Auto"]="Auto",["Suave"]="Smooth",["Insta"]="Instant",["Ambos"]="Both",["So no assassino"]="Murderer only",["EXTRAS"]="EXTRAS",["Kill Aura"]="Kill Aura",["Raio do Kill Aura"]="Kill Aura range",["Reach (x raio)"]="Reach (x range)",["Reach x"]="Reach x",["Notificador de assassino"]="Murderer notifier",["Fling no assassino"]="Fling murderer",["Auto pegar arma caida"]="Auto pick dropped gun",["PERSEGUIR"]="FOLLOW",["Perseguir alvo"]="Follow target",["Alvo"]="Target",["Hitbox do inimigo"]="Enemy hitbox"},
+es={["MIRA"]="PUNTERIA",["Estilo de mira"]="Estilo de punteria",["Suavidade"]="Suavidad",["HITBOX INIMIGO"]="HITBOX ENEMIGO",["Expandir hitbox"]="Expandir hitbox",["Tamanho da hitbox"]="Tamano hitbox",["Parte da hitbox"]="Parte hitbox",["Cabeca"]="Cabeza",["Auto"]="Auto",["Suave"]="Suave",["Insta"]="Insta",["Ambos"]="Ambos",["So no assassino"]="Solo asesino",["EXTRAS"]="EXTRAS",["Kill Aura"]="Kill Aura",["Raio do Kill Aura"]="Radio Kill Aura",["Reach (x raio)"]="Reach (x radio)",["Reach x"]="Reach x",["Notificador de assassino"]="Aviso de asesino",["Fling no assassino"]="Fling al asesino",["Auto pegar arma caida"]="Auto recoger arma",["PERSEGUIR"]="SEGUIR",["Perseguir alvo"]="Seguir objetivo",["Alvo"]="Objetivo",["Hitbox do inimigo"]="Hitbox del enemigo"},
+fr={["MIRA"]="VISEE",["Estilo de mira"]="Style de visee",["Suavidade"]="Douceur",["HITBOX INIMIGO"]="HITBOX ENNEMI",["Expandir hitbox"]="Agrandir hitbox",["Tamanho da hitbox"]="Taille hitbox",["Parte da hitbox"]="Partie hitbox",["Cabeca"]="Tete",["Auto"]="Auto",["Suave"]="Doux",["Insta"]="Instant",["Ambos"]="Les deux",["So no assassino"]="Meurtrier seul",["EXTRAS"]="EXTRAS",["Kill Aura"]="Kill Aura",["Raio do Kill Aura"]="Portee Kill Aura",["Reach (x raio)"]="Reach (x portee)",["Reach x"]="Reach x",["Notificador de assassino"]="Alerte meurtrier",["Fling no assassino"]="Fling meurtrier",["Auto pegar arma caida"]="Prendre arme tombee",["PERSEGUIR"]="SUIVRE",["Perseguir alvo"]="Suivre la cible",["Alvo"]="Cible",["Hitbox do inimigo"]="Hitbox ennemi"},
+it={["MIRA"]="MIRA",["Estilo de mira"]="Stile di mira",["Suavidade"]="Morbidezza",["HITBOX INIMIGO"]="HITBOX NEMICO",["Expandir hitbox"]="Espandi hitbox",["Tamanho da hitbox"]="Dimensione hitbox",["Parte da hitbox"]="Parte hitbox",["Cabeca"]="Testa",["Auto"]="Auto",["Suave"]="Morbido",["Insta"]="Istantaneo",["Ambos"]="Entrambi",["So no assassino"]="Solo assassino",["EXTRAS"]="EXTRA",["Kill Aura"]="Kill Aura",["Raio do Kill Aura"]="Raggio Kill Aura",["Reach (x raio)"]="Reach (x raggio)",["Reach x"]="Reach x",["Notificador de assassino"]="Avviso assassino",["Fling no assassino"]="Fling assassino",["Auto pegar arma caida"]="Raccogli arma",["PERSEGUIR"]="SEGUIRE",["Perseguir alvo"]="Segui bersaglio",["Alvo"]="Bersaglio",["Hitbox do inimigo"]="Hitbox nemico"},
+de={["MIRA"]="ZIELEN",["Estilo de mira"]="Zielstil",["Suavidade"]="Glaette",["HITBOX INIMIGO"]="GEGNER HITBOX",["Expandir hitbox"]="Hitbox vergroessern",["Tamanho da hitbox"]="Hitbox Groesse",["Parte da hitbox"]="Hitbox Teil",["Cabeca"]="Kopf",["Auto"]="Auto",["Suave"]="Sanft",["Insta"]="Sofort",["Ambos"]="Beide",["So no assassino"]="Nur Moerder",["EXTRAS"]="EXTRAS",["Kill Aura"]="Kill Aura",["Raio do Kill Aura"]="Kill Aura Radius",["Reach (x raio)"]="Reach (x Radius)",["Reach x"]="Reach x",["Notificador de assassino"]="Moerder Alarm",["Fling no assassino"]="Moerder Fling",["Auto pegar arma caida"]="Waffe aufheben",["PERSEGUIR"]="FOLGEN",["Perseguir alvo"]="Ziel folgen",["Alvo"]="Ziel",["Hitbox do inimigo"]="Gegner Hitbox"},
+ru={["MIRA"]="ПРИЦЕЛ",["Estilo de mira"]="Стиль прицела",["Suavidade"]="Плавность",["HITBOX INIMIGO"]="ХИТБОКС ВРАГА",["Expandir hitbox"]="Увеличить хитбокс",["Tamanho da hitbox"]="Размер хитбокса",["Parte da hitbox"]="Часть хитбокса",["Cabeca"]="Голова",["Auto"]="Авто",["Suave"]="Плавно",["Insta"]="Мгновенно",["Ambos"]="Оба",["So no assassino"]="Только убийца",["EXTRAS"]="ДОПОЛНИТЕЛЬНО",["Kill Aura"]="Kill Aura",["Raio do Kill Aura"]="Радиус Kill Aura",["Reach (x raio)"]="Reach (x радиус)",["Reach x"]="Reach x",["Notificador de assassino"]="Оповещение об убийце",["Fling no assassino"]="Флинг убийцы",["Auto pegar arma caida"]="Подобрать оружие",["PERSEGUIR"]="СЛЕДОВАТЬ",["Perseguir alvo"]="Следовать за целью",["Alvo"]="Цель",["Hitbox do inimigo"]="Хитбокс врага"},
+zh={["MIRA"]="瞄准",["Estilo de mira"]="瞄准风格",["Suavidade"]="平滑度",["HITBOX INIMIGO"]="敌人碰撞箱",["Expandir hitbox"]="扩大碰撞箱",["Tamanho da hitbox"]="碰撞箱大小",["Parte da hitbox"]="碰撞箱部位",["Cabeca"]="头部",["Auto"]="自动",["Suave"]="平滑",["Insta"]="立即",["Ambos"]="两者",["So no assassino"]="仅杀手",["EXTRAS"]="额外",["Kill Aura"]="范围攻击",["Raio do Kill Aura"]="范围攻击半径",["Reach (x raio)"]="延长范围",["Reach x"]="延长倍率",["Notificador de assassino"]="杀手提示",["Fling no assassino"]="弹飞杀手",["Auto pegar arma caida"]="自动拾取武器",["PERSEGUIR"]="跟随",["Perseguir alvo"]="跟随目标",["Alvo"]="目标",["Hitbox do inimigo"]="敌人碰撞箱"},
+}
+for lang,d in pairs(I18N_EXTRA) do
+if I18N[lang] then
+for k,v in pairs(d) do I18N[lang][k]=v end
+end
+end
+
 local LBLREG={}
+local function regText(obj,key,upper,pad)
+LBLREG[#LBLREG+1]={obj=obj,key=key,upper=upper,pad=pad}
+obj.Text=(pad or "")..(upper and string.upper(T(key)) or T(key))
+end
 local function T(txt)
 local d=I18N[LANG]
 if d and d[txt] then return d[txt] end
 return txt
 end
+local CANVASBIND={}
 local function applyLang()
 for _,e in ipairs(LBLREG) do
 pcall(function()
+if e.obj then
+local txt=T(e.key)
+e.obj.Text=(e.pad or "")..(e.upper and string.upper(txt) or txt)
+return
+end
 local o=e.el
 local txt=T(e.key)
 if o.SetTitle then o:SetTitle(txt) return end
@@ -1288,6 +1598,7 @@ if o.Title then o.Title.Text=txt return end
 if o.TitleLabel then o.TitleLabel.Text=txt return end
 end)
 end
+for _,fn in ipairs(CANVASBIND) do pcall(fn) end
 end
 
 -- ================================ UI
@@ -1313,6 +1624,7 @@ main.BackgroundColor3=THEME.bg
 main.BackgroundTransparency=0.05
 main.BorderSizePixel=0
 main.Active=true
+main.ClipsDescendants=true
 main.Parent=gui
 corner(main,16)
 local ms=Instance.new("UIStroke")
@@ -1381,13 +1693,20 @@ dragging=false
 end
 end)
 
-local sidebar=Instance.new("Frame")
+local sidebar=Instance.new("ScrollingFrame")
 sidebar.Size=UDim2.new(0,80,1,-46)
 sidebar.Position=UDim2.fromOffset(0,46)
 sidebar.BackgroundTransparency=1
+sidebar.BorderSizePixel=0
+sidebar.ScrollBarThickness=2
+sidebar.ScrollBarImageColor3=THEME.line
+sidebar.CanvasSize=UDim2.new()
+sidebar.AutomaticCanvasSize=Enum.AutomaticSize.None
+sidebar.ScrollingDirection=Enum.ScrollingDirection.Y
+sidebar.ElasticBehavior=Enum.ElasticBehavior.Never
 sidebar.Parent=main
 local sl=Instance.new("UIListLayout")
-sl.Padding=UDim.new(0,3)
+sl.Padding=UDim.new(0,2)
 sl.Parent=sidebar
 local sp=Instance.new("UIPadding")
 sp.PaddingTop=UDim.new(0,8)
@@ -1414,6 +1733,25 @@ footer.Parent=main
 
 local pages={}
 local current=nil
+local scaleRef=nil
+
+local function bindCanvas(sf)
+local function apply()
+local lay=sf:FindFirstChildOfClass("UIListLayout")
+if not lay then return end
+local sc=(scaleRef and scaleRef.Scale) or 1
+sf.CanvasSize=UDim2.fromOffset(0,math.ceil(lay.AbsoluteContentSize.Y/math.max(sc,0.05))+8)
+end
+apply()
+local lay=sf:FindFirstChildOfClass("UIListLayout")
+if lay then
+lay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(apply)
+end
+sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(apply)
+CANVASBIND[#CANVASBIND+1]=apply
+return apply
+end
+pcall(function() bindCanvas(sidebar) end)
 
 local function newPage(id)
 local sf=Instance.new("ScrollingFrame")
@@ -1423,7 +1761,9 @@ sf.BorderSizePixel=0
 sf.ScrollBarThickness=3
 sf.ScrollBarImageColor3=THEME.line
 sf.CanvasSize=UDim2.new()
-sf.AutomaticCanvasSize=Enum.AutomaticSize.Y
+sf.AutomaticCanvasSize=Enum.AutomaticSize.None
+sf.ScrollingDirection=Enum.ScrollingDirection.Y
+sf.ElasticBehavior=Enum.ElasticBehavior.Never
 sf.Visible=false
 sf.Parent=content
 local p=Instance.new("UIPadding")
@@ -1434,6 +1774,7 @@ l.Padding=UDim.new(0,6)
 l.SortOrder=Enum.SortOrder.LayoutOrder
 l.Parent=sf
 pages[id]=sf
+bindCanvas(sf)
 return sf
 end
 
@@ -1445,7 +1786,7 @@ l.Font=Enum.Font.GothamBold
 l.TextSize=9
 l.TextColor3=THEME.accent
 l.TextXAlignment=Enum.TextXAlignment.Left
-l.Text="  "..string.upper(txt)
+regText(l,txt,true,"  ")
 l.Parent=page
 return l
 end
@@ -1478,7 +1819,7 @@ l.Font=Enum.Font.Gotham
 l.TextSize=12
 l.TextColor3=THEME.text
 l.TextXAlignment=Enum.TextXAlignment.Left
-l.Text=label
+regText(l,label)
 l.Parent=row
 local p=Instance.new("TextLabel")
 p.Size=UDim2.fromOffset(40,18)
@@ -1512,7 +1853,7 @@ l.Font=Enum.Font.Gotham
 l.TextSize=11
 l.TextColor3=THEME.text
 l.TextXAlignment=Enum.TextXAlignment.Left
-l.Text=label
+regText(l,label)
 l.Parent=row
 local v=Instance.new("TextLabel")
 v.Size=UDim2.fromOffset(44,18)
@@ -1560,10 +1901,10 @@ local b=Instance.new("TextButton")
 b.Size=UDim2.new(1,0,0,34)
 b.BackgroundColor3=bg or Color3.fromRGB(39,45,59)
 b.BorderSizePixel=0
-b.Text=label
 b.Font=Enum.Font.GothamBold
 b.TextSize=12
 b.TextColor3=THEME.text
+regText(b,label)
 b.Parent=page
 corner(b,9)
 local s=Instance.new("UIStroke")
@@ -1573,6 +1914,50 @@ local okk,e=pcall(cb)
 if not okk then log("erro: "..tostring(e)) end
 end)
 return b
+end
+
+local function seg(page,label,key,opts,onChange)
+local head=Instance.new("TextLabel")
+head.Size=UDim2.new(1,0,0,13)
+head.BackgroundTransparency=1
+head.Font=Enum.Font.Gotham
+head.TextSize=10
+head.TextColor3=THEME.sub
+head.TextXAlignment=Enum.TextXAlignment.Left
+head.Parent=page
+local cur=""
+for _,o in ipairs(opts) do
+if cfg[key]==o[1] then cur=o[2] end
+end
+if cur=="" then cur=opts[1][2]; cfg[key]=opts[1][1] end
+regText(head,label)
+head.Text=head.Text.."  atual: "..cur
+local row=Instance.new("Frame")
+row.Size=UDim2.new(1,0,0,30)
+row.BackgroundTransparency=1
+row.Parent=page
+local bx=2
+for _,o in ipairs(opts) do
+local b=Instance.new("TextButton")
+b.Size=UDim2.fromOffset(62,28)
+b.Position=UDim2.fromOffset(bx,0)
+b.BackgroundColor3=Color3.fromRGB(39,45,59)
+b.BorderSizePixel=0
+b.Font=Enum.Font.GothamBold
+b.TextSize=9
+b.TextColor3=THEME.text
+regText(b,o[2])
+b.Parent=row
+corner(b,7)
+b.Activated:Connect(function()
+cfg[key]=o[1]
+head.Text=T(label).."  atual: "..T(o[2])
+if onChange then onChange(o[1]) end
+log(label..": "..o[1])
+end)
+bx=bx+64
+end
+return head
 end
 
 local TABS={
@@ -1601,13 +1986,13 @@ end
 for i,t in ipairs(TABS) do
 local b=Instance.new("TextButton")
 b.Name=t[1]
-b.Size=UDim2.new(1,0,0,36)
+b.Size=UDim2.new(1,0,0,32)
 b.BackgroundColor3=Color3.fromRGB(29,32,39)
 b.BorderSizePixel=0
-b.Text=t[2]
 b.Font=Enum.Font.GothamBold
 b.TextSize=10
 b.TextColor3=THEME.sub
+regText(b,t[2])
 b.LayoutOrder=i
 b.Parent=sidebar
 corner(b,8)
@@ -1859,6 +2244,27 @@ toggle(pgC,"Auto golpe","autoswing")
 section(pgC,"FUGA")
 toggle(pgC,"Fugir do assassino","escape")
 slider(pgC,"Raio de fuga","escape_radius",10,200,5)
+section(pgC,"MIRA")
+seg(pgC,"Estilo de mira","aimstyle",{{"Cabeca","Cabeca"},{"Corpo","Corpo"},{"Auto","Auto"},{"Suave","Suave"},{"Insta","Insta"}})
+toggle(pgC,"Auto mira","aim")
+toggle(pgC,"Auto atirar / golpear","autofire")
+slider(pgC,"Alcance da mira","aimdist",30,600,30)
+slider(pgC,"Suavidade","aimsmooth",5,100,5)
+section(pgC,"HITBOX INIMIGO")
+toggle(pgC,"Expandir hitbox","hitboxex",function(v)
+if not v and hbRestore then hbRestore() end
+end)
+slider(pgC,"Tamanho da hitbox","hitboxscale",1,10,1)
+seg(pgC,"Parte da hitbox","hitboxparts",{{"Cabeca","Cabeca"},{"Corpo","Corpo"},{"Ambos","Ambos"}})
+toggle(pgC,"So no assassino","hitboxmurderer")
+section(pgC,"EXTRAS")
+toggle(pgC,"Kill Aura","killaura")
+slider(pgC,"Raio do Kill Aura","killaura_radius",5,40,1)
+toggle(pgC,"Reach (x raio)","reach")
+slider(pgC,"Reach x","reach_size",1,3,1)
+toggle(pgC,"Notificador de assassino","notifymurderer")
+toggle(pgC,"Fling no assassino","flingmurderer")
+toggle(pgC,"Auto pegar arma caida","autogun")
 section(pgC,"INFO")
 local combL=Instance.new("TextLabel")
 combL.Size=UDim2.new(1,0,0,90)
@@ -1877,13 +2283,9 @@ corner(combL,8)
 -- ========== ROLE
 local pgR=newPage("ROLE")
 section(pgR,"AJUDA POR PAPEL")
-toggle(pgR,"Aimbot cabeca (HS)","headshot")
-toggle(pgR,"Auto mira","aim")
-toggle(pgR,"Auto atirar / golpear","autofire")
 toggle(pgR,"Auto kill (TP + golpe)","autokill")
 toggle(pgR,"Fugir do xerife","fleesheriff")
 section(pgR,"AJUSTE")
-slider(pgR,"Alcance da mira","aimdist",30,600,30)
 slider(pgR,"Alcance do auto kill","killdist",5,60,5)
 section(pgR,"INFO")
 local roleL=Instance.new("TextLabel")
@@ -1933,6 +2335,31 @@ end)
 task.wait(2)
 end
 end)
+section(pgP,"PERSEGUIR")
+local followL=Instance.new("TextLabel")
+followL.Size=UDim2.new(1,0,0,28)
+followL.BackgroundColor3=Color3.fromRGB(11,12,15)
+followL.BorderSizePixel=0
+followL.Font=Enum.Font.Code
+followL.TextSize=10
+followL.TextColor3=THEME.text
+followL.TextXAlignment=Enum.TextXAlignment.Left
+followL.Text="  alvo: nenhum"
+followL.Parent=pgP
+corner(followL,7)
+toggle(pgP,"Perseguir alvo","follow",function(v)
+if not v then cfg.follow_target=nil end
+end)
+task.spawn(function()
+while running do
+pcall(function()
+local t=cfg.follow_target
+followL.Text="  alvo: "..((t and t.Parent) and t.Name or "nenhum")
+end)
+task.wait(0.5)
+end
+end)
+
 button(pgP,"Logar lista",function()
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
@@ -1976,6 +2403,34 @@ button(pgL,"Limpar",function() LOGS={}; refreshLogs() end,Color3.fromRGB(70,40,4
 
 -- ========== CONFIG
 local pgS=newPage("CONFIG")
+section(pgS,"Idioma")
+local langRow=Instance.new("Frame")
+langRow.Size=UDim2.new(1,0,0,60)
+langRow.BackgroundTransparency=1
+langRow.Parent=pgS
+local lx,ly=0,0
+for i,lg in ipairs({{"pt","Portugues"},{"en","English"},{"es","Espanol"},{"fr","Francais"},{"it","Italiano"},{"de","Deutsch"},{"ru","Russian"},{"zh","Chinese"}}) do
+local b=Instance.new("TextButton")
+b.Size=UDim2.fromOffset(56,26)
+b.Position=UDim2.fromOffset(lx,ly)
+b.BackgroundColor3=Color3.fromRGB(39,45,59)
+b.BorderSizePixel=0
+b.Font=Enum.Font.GothamBold
+b.TextSize=9
+b.TextColor3=THEME.text
+regText(b,lg[2])
+b.Parent=langRow
+corner(b,7)
+local code=lg[1]
+b.Activated:Connect(function()
+LANG=code
+applyLang()
+log("idioma: "..code)
+end)
+lx=lx+58
+if lx>170 then lx=0; ly=ly+30 end
+end
+
 section(pgS,"VISUAL")
 toggle(pgS,"Blur iOS","blur",function(on)
 if blur then blur.Enabled=(on and main.Visible) end
@@ -2034,6 +2489,10 @@ fst.Color=THEME.line; fst.Thickness=1.2; fst.Transparency=0.3; fst.Parent=float
 local scale=Instance.new("UIScale")
 scale.Scale=1
 scale.Parent=main
+scaleRef=scale
+scale:GetPropertyChangedSignal("Scale"):Connect(function()
+for _,fn in ipairs(CANVASBIND) do pcall(fn) end
+end)
 
 local open=true
 local animating=false
@@ -2404,6 +2863,30 @@ end)
 local c1=g(T.COMBAT,"Arma")
 tog(c1,"autoequip","Auto equipar",cfg.autoequip)
 tog(c1,"autoswing","Auto golpe",cfg.autoswing)
+local cA=g(T.COMBAT,"Mira")
+drop(cA,"aimstyle","Estilo de mira",{"Cabeca","Corpo","Auto","Suave","Insta"},cfg.aimstyle,function(v)
+cfg.aimstyle=v
+log("mira: "..v)
+end)
+tog(cA,"aim","Auto mira",cfg.aim)
+tog(cA,"autofire","Auto atirar / golpear",cfg.autofire)
+sld(cA,"aimdist","Alcance da mira",30,600,cfg.aimdist)
+sld(cA,"aimsmooth","Suavidade",5,100,cfg.aimsmooth)
+local cH=g(T.COMBAT,"Hitbox do inimigo")
+tog(cH,"hitboxex","Expandir hitbox",cfg.hitboxex,function(v)
+if not v then hbRestore() end
+end)
+sld(cH,"hitboxscale","Tamanho da hitbox",1,10,cfg.hitboxscale)
+drop(cH,"hitboxparts","Parte da hitbox",{"Cabeca","Corpo","Ambos"},cfg.hitboxparts,function(v) cfg.hitboxparts=v end)
+tog(cH,"hitboxmurderer","So no assassino",cfg.hitboxmurderer)
+local cX=g(T.COMBAT,"Extras")
+tog(cX,"killaura","Kill Aura",cfg.killaura)
+sld(cX,"killaura_radius","Raio do Kill Aura",5,40,cfg.killaura_radius)
+tog(cX,"reach","Reach (x raio)",cfg.reach)
+sld(cX,"reach_size","Reach x",1,3,cfg.reach_size)
+tog(cX,"notifymurderer","Notificador de assassino",cfg.notifymurderer)
+tog(cX,"flingmurderer","Fling no assassino",cfg.flingmurderer)
+tog(cX,"autogun","Auto pegar arma caida",cfg.autogun)
 local c2=g(T.COMBAT,"Fuga")
 tog(c2,"escape","Fugir do assassino",cfg.escape)
 sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
@@ -2411,13 +2894,9 @@ sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
 -- ROLE
 local r1=g(T.ROLE,"Ajuda por papel")
 lbl(r1,"deteccao automatica: se voce for sheriff mira no assassino, se for assassino mira em innocent/sheriff")
-tog(r1,"headshot","Aimbot cabeca (HS)",cfg.headshot)
-tog(r1,"aim","Auto mira",cfg.aim)
-tog(r1,"autofire","Auto atirar / golpear",cfg.autofire)
 tog(r1,"autokill","Auto kill (teleporte + golpe)",cfg.autokill)
 tog(r1,"fleesheriff","Fugir do xerife (assassino)",cfg.fleesheriff)
 local r2=g(T.ROLE,"Ajuste")
-sld(r2,"aimdist","Alcance da mira",30,600,cfg.aimdist)
 sld(r2,"killdist","Alcance do auto kill",5,60,cfg.killdist)
 btn(r2,"Logar meu papel",function()
 log("meu papel: "..getRole(LP))
@@ -2431,6 +2910,18 @@ btn(p1,"Descobrir funcoes",function() discoverFunctions() end)
 lbl(p1,"TP e lista completa no botao Lista de players")
 btn(p1,"Logar lista",function()
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
+end)
+local pF=g(T.PLAYER,"Perseguir")
+tog(pF,"follow","Perseguir alvo",cfg.follow,function(v)
+if not v then cfg.follow_target=nil end
+end)
+local names={}
+for _,pl in ipairs(Players:GetPlayers()) do names[#names+1]=pl.Name end
+drop(pF,"follow_pick","Alvo",names,(cfg.follow_target and cfg.follow_target.Name) or "",function(v)
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl.Name==v then cfg.follow_target=pl; cfg.follow=true end
+end
+log("alvo: "..tostring(v))
 end)
 local p2R=gR(T.PLAYER,"Info")
 lbl(p2R,"knife = Murderer | gun = Sheriff")
