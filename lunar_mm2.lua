@@ -100,7 +100,7 @@ walkspeed=16,jumppower=50,bombjump=false,wallhop=false,
 antiafk=false,antivoid=false,antifling=false,
 -- farm
 coin_esp=false,autocollect=false,coinradius=400,
-autofarm=false,undery=-55,
+autofarm=false,undery=-55,travel="tp",farmsafe=true,farmradius=80,
 -- combat
 autoequip=false,autoswing=false,escape=false,escape_radius=45,
 aim=false,autofire=false,autokill=false,fleesheriff=false,aimdist=250,killdist=16,headshot=true,
@@ -198,7 +198,7 @@ local function poolOf(pl)
 local t=pool[pl]
 if not t then
 t={bill=nil,nameL=nil,distL=nil,hpb=nil,hpf=nil,tag=nil,hl=nil,
-   skel={},edges={},box=nil,dot=nil,spline=nil}
+   skel={},edges={},corners={},box=nil,dot=nil,spline=nil}
 pool[pl]=t
 end
 return t
@@ -229,6 +229,10 @@ for _,l in ipairs(t.skel) do pcall(function() l:Remove() end) end
 t.skel={}
 for _,l in ipairs(t.edges) do pcall(function() l:Remove() end) end
 t.edges={}
+if t.corners then
+for _,l in ipairs(t.corners) do pcall(function() l:Remove() end) end
+end
+t.corners={}
 if t.box then pcall(function() t.box:Remove() end); t.box=nil end
 if t.dot then pcall(function() t.dot:Remove() end); t.dot=nil end
 if t.spline then pcall(function() t.spline:Remove() end); t.spline=nil end
@@ -429,6 +433,9 @@ t.box.Size=Vector2.new(W,H)
 t.box.Color=col
 t.box.Thickness=hunted and 3 or cfg.thickness
 t.box.Filled=false
+if t.corners then
+for _,l in ipairs(t.corners) do l.Visible=false end
+end
 if cfg.box=="cantos" and not hunted then
 t.box.Visible=false
 local L=math.clamp(math.min(W,H)*0.25,6,40)
@@ -438,9 +445,10 @@ local segs={
 {minx,maxy,minx+L,maxy},{minx,maxy,minx,maxy-L},
 {maxx,maxy,maxx-L,maxy},{maxx,maxy,maxx,maxy-L},
 }
+if not t.corners then t.corners={} end
 for i,s in ipairs(segs) do
-if not t.edges[i] then t.edges[i]=Drawing.new("Line") end
-local l=t.edges[i]
+if not t.corners[i] then t.corners[i]=Drawing.new("Line") end
+local l=t.corners[i]
 l.From=Vector2.new(s[1],s[2]); l.To=Vector2.new(s[3],s[4])
 l.Color=col; l.Thickness=cfg.thickness; l.Visible=true
 end
@@ -605,6 +613,8 @@ local ch,root,hum=myChar()
 if flyBV and (not cfg.fly or not root) then stopFly() end
 if cfg.fly and root and hum then
 if not flyBV then startFly() end
+hum.AutoRotate=true
+hum.WalkSpeed=0
 local cam=Workspace.CurrentCamera
 local look=cam.CFrame.LookVector
 local move=Vector3.new(look.X,0,look.Z)
@@ -616,8 +626,9 @@ flyBV.Velocity=flyBV.Velocity:Lerp(v,0.4)
 elseif hum and not cfg.fly and hum.PlatformStand then
 hum.PlatformStand=false
 hum.AutoRotate=true
+hum.WalkSpeed=cfg.walkspeed
 end
-if hum then
+if hum and not cfg.fly then
 hum.WalkSpeed=cfg.walkspeed
 hum.UseJumpPower=true
 hum.JumpPower=cfg.jumppower
@@ -844,6 +855,160 @@ task.wait(0.06)
 end
 end)
 
+-- ================================ PLAYERS (modal + descobrir funcoes)
+local function discoverFunctions()
+local rs=game:GetService("ReplicatedStorage")
+local list={}
+for _,d in ipairs(rs:GetDescendants()) do
+if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
+list[#list+1]=d:GetFullName()
+end
+end
+log("=== FUNCOES/REMOTES ("..#list..") ===")
+for i=1,math.min(#list,150) do log("  "..list[i]) end
+for _,pl in ipairs(Players:GetPlayers()) do
+local tl=toolsOf(pl)
+log(pl.Name.." ["..getRole(pl).."] -> "..((#tl>0) and table.concat(tl,",") or "sem tool"))
+end
+return list
+end
+
+local function openPlayerList()
+pcall(function()
+local old=LP:WaitForChild("PlayerGui"):FindFirstChild("NightPlayers")
+if old then old:Destroy() end
+end)
+local sg=Instance.new("ScreenGui")
+sg.Name="NightPlayers"; sg.IgnoreGuiInset=true; sg.ResetOnSpawn=false; sg.DisplayOrder=120
+pcall(function() sg.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
+if not sg.Parent then sg.Parent=LP:WaitForChild("PlayerGui") end
+
+local f=Instance.new("Frame")
+f.Size=UDim2.fromOffset(300,360)
+f.Position=UDim2.new(0.5,-150,0.5,-180)
+f.BackgroundColor3=Color3.fromRGB(16,18,23)
+f.BorderSizePixel=0
+f.Parent=sg
+local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,14); c.Parent=f
+local st=Instance.new("UIStroke")
+st.Color=Color3.fromRGB(110,140,190); st.Thickness=1; st.Transparency=0.4; st.Parent=f
+
+local hd=Instance.new("TextLabel")
+hd.Size=UDim2.new(1,0,0,34)
+hd.BackgroundColor3=Color3.fromRGB(24,28,36)
+hd.BorderSizePixel=0
+hd.Text="  PLAYERS ("..#Players:GetPlayers()..")"
+hd.Font=Enum.Font.GothamBold
+hd.TextSize=13
+hd.TextColor3=Color3.fromRGB(230,236,248)
+hd.TextXAlignment=Enum.TextXAlignment.Left
+hd.Parent=f
+local hc=Instance.new("UICorner"); hc.CornerRadius=UDim.new(0,14); hc.Parent=hd
+
+local close=Instance.new("TextButton")
+close.Size=UDim2.fromOffset(26,24)
+close.Position=UDim2.new(1,-32,0,5)
+close.BackgroundColor3=Color3.fromRGB(60,40,44)
+close.BorderSizePixel=0
+close.Text="x"
+close.Font=Enum.Font.GothamBold
+close.TextSize=13
+close.TextColor3=Color3.new(1,1,1)
+close.Parent=hd
+local cc=Instance.new("UICorner"); cc.CornerRadius=UDim.new(0,7); cc.Parent=close
+close.Activated:Connect(function() sg:Destroy() end)
+
+local sf=Instance.new("ScrollingFrame")
+sf.Size=UDim2.new(1,-16,1,-96)
+sf.Position=UDim2.fromOffset(8,40)
+sf.BackgroundTransparency=1
+sf.BorderSizePixel=0
+sf.ScrollBarThickness=3
+sf.CanvasSize=UDim2.new()
+sf.AutomaticCanvasSize=Enum.AutomaticSize.Y
+sf.Parent=f
+local lay=Instance.new("UIListLayout")
+lay.Padding=UDim.new(0,5)
+lay.Parent=sf
+
+local function row(pl)
+local r=Instance.new("Frame")
+r.Size=UDim2.new(1,-8,0,40)
+r.BackgroundColor3=Color3.fromRGB(23,26,33)
+r.BorderSizePixel=0
+r.Parent=sf
+local rc=Instance.new("UICorner"); rc.CornerRadius=UDim.new(0,8); rc.Parent=r
+
+local l=Instance.new("TextLabel")
+l.Size=UDim2.new(1,-120,1,0)
+l.Position=UDim2.fromOffset(8,0)
+l.BackgroundTransparency=1
+l.Text=pl.Name.."  ["..getRole(pl).."]"
+l.Font=Enum.Font.Code
+l.TextSize=10
+l.TextXAlignment=Enum.TextXAlignment.Left
+l.TextColor3=roleColor(getRole(pl))
+l.Parent=r
+
+local tp=Instance.new("TextButton")
+tp.Size=UDim2.fromOffset(52,26)
+tp.Position=UDim2.new(1,-112,0.5,-13)
+tp.BackgroundColor3=Color3.fromRGB(40,70,110)
+tp.BorderSizePixel=0
+tp.Text="TP"
+tp.Font=Enum.Font.GothamBold
+tp.TextSize=10
+tp.TextColor3=Color3.new(1,1,1)
+tp.Parent=r
+local tc=Instance.new("UICorner"); tc.CornerRadius=UDim.new(0,6); tc.Parent=tp
+tp.Activated:Connect(function()
+local ch=myChar()
+local tgt=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+if ch and tgt then
+ch:PivotTo(CFrame.new(tgt.Position+Vector3.new(0,4,0)))
+log("tp -> "..pl.Name)
+end
+end)
+
+local vb=Instance.new("TextButton")
+vb.Size=UDim2.fromOffset(48,26)
+vb.Position=UDim2.new(1,-56,0.5,-13)
+vb.BackgroundColor3=Color3.fromRGB(40,44,56)
+vb.BorderSizePixel=0
+vb.Text="ver"
+vb.Font=Enum.Font.GothamBold
+vb.TextSize=10
+vb.TextColor3=Color3.fromRGB(220,226,240)
+vb.Parent=r
+local vc=Instance.new("UICorner"); vc.CornerRadius=UDim.new(0,6); vc.Parent=vb
+vb.Activated:Connect(function()
+local tl=toolsOf(pl)
+log(pl.Name.." ["..getRole(pl).."] -> "..((#tl>0) and table.concat(tl,",") or "sem tool"))
+end)
+end
+
+for _,pl in ipairs(Players:GetPlayers()) do
+row(pl)
+end
+
+local disc=Instance.new("TextButton")
+disc.Size=UDim2.new(1,-16,0,30)
+disc.Position=UDim2.new(0,8,1,-40)
+disc.BackgroundColor3=Color3.fromRGB(46,74,52)
+disc.BorderSizePixel=0
+disc.Text="Descobrir funcoes (ativa na partida)"
+disc.Font=Enum.Font.GothamBold
+disc.TextSize=11
+disc.TextColor3=Color3.new(1,1,1)
+disc.Parent=f
+local dc=Instance.new("UICorner"); dc.CornerRadius=UDim.new(0,8); dc.Parent=disc
+disc.Activated:Connect(function()
+log("descobrindo funcoes...")
+discoverFunctions()
+if Fluent then pcall(function() Fluent:Notify({Title="NIGHT",Content="funcoes logadas na aba Logs",Duration=5}) end) end
+end)
+end
+
 -- ================================ FARM
 local coinHL={}
 local lastCollect=0
@@ -855,14 +1020,51 @@ coinHL[o]=nil
 end
 end
 
+local function travelTo(pos,mode)
+local ch,root,hum=myChar()
+if not ch or not root or not pos then return end
+mode=mode or cfg.travel or "tp"
+local d=(pos-root.Position).Magnitude
+if mode=="tp" then
+if d>6 then
+ch:PivotTo(CFrame.new(pos+Vector3.new(0,2.5,0)))
+task.wait(0.06)
+end
+return
+end
+if mode=="fly" then
+local bv=Instance.new("BodyVelocity")
+bv.MaxForce=Vector3.new(1e6,1e6,1e6)
+bv.P=9000
+bv.Parent=root
+local t0=os.clock()
+while running and (pos-root.Position).Magnitude>5 and os.clock()-t0<6 do
+local dir=pos-root.Position
+if dir.Magnitude>0.1 then
+bv.Velocity=dir.Unit*math.min(math.max(cfg.flyspeed,20),45)
+end
+for _,pp in ipairs(ch:GetDescendants()) do
+if pp:IsA("BasePart") then pp.CanCollide=false end
+end
+task.wait(0.05)
+end
+bv:Destroy()
+ch:PivotTo(CFrame.new(pos+Vector3.new(0,2.5,0)))
+return
+end
+if hum then
+hum:MoveTo(pos)
+local t0=os.clock()
+while running and (pos-root.Position).Magnitude>6 and os.clock()-t0<6 do
+task.wait(0.1)
+end
+end
+end
+
 local function collectAt(part)
 local ch,root=myChar()
 if not ch or not root or not part then return end
-local d=(part.Position-root.Position).Magnitude
-if d>6 then
-ch:PivotTo(CFrame.new(part.Position+Vector3.new(0,2.5,0)))
-task.wait(0.06)
-end
+travelTo(part.Position,cfg.travel)
 if firetouchinterest then
 pcall(firetouchinterest,part,root,0)
 pcall(firetouchinterest,part,root,1)
@@ -884,6 +1086,31 @@ if not cfg.autofarm then
 if state~="idle" then state="idle" end
 return
 end
+local safe=true
+if cfg.farmsafe then
+local ch2,root2=myChar()
+if root2 then
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP and pl.Character and getRole(pl)=="Murderer" then
+local hr=pl.Character:FindFirstChild("HumanoidRootPart")
+if hr and (hr.Position-root2.Position).Magnitude<cfg.farmradius then
+safe=false
+break
+end
+end
+end
+end
+end
+if not safe then
+if state~="hide" then
+goUnder()
+state="hide"
+log("auto farm: assassino perto, escondendo")
+end
+task.wait(0.8)
+return
+end
+
 local coins=allCoins()
 if #coins==0 then
 if state~="under" then
@@ -1033,6 +1260,35 @@ pcall(function() pad.Visible=cfg.fly end)
 task.wait(0.15)
 end
 end)
+
+-- ================================ IDIOMA
+local LANG="pt"
+local I18N={
+en={["Alvos"]="Targets",["Mov"]="Move",["Anti"]="Anti",["Farm"]="Farm",["Combat"]="Combat",["Role"]="Role",["Player"]="Players",["Logs"]="Logs",["Config"]="Config",["Nomes"]="Names",["Caixa"]="Box",["Linhas"]="Lines",["Corpo"]="Body",["Perigo"]="Danger",["Ajuste"]="Tweaks",["Status"]="Status",["Velocidade"]="Speed",["Pulo"]="Jump",["Voo"]="Fly",["Outros"]="Others",["Teleporte"]="Teleport",["Protecao"]="Protection",["Info"]="Info",["Moeda"]="Coins",["Auto farm"]="Auto farm",["Acoes"]="Actions",["Arma"]="Weapon",["Fuga"]="Escape",["Ajuda por papel"]="Role helper",["Servidor"]="Server",["Terminal"]="Terminal",["Dump"]="Dump",["Sistema"]="System",["Tamanho"]="Size",["Tema"]="Theme",["Idioma"]="Language",["Nome"]="Name",["Role"]="Role",["Distancia"]="Distance",["Barra de vida"]="Health bar",["Esqueleto"]="Skeleton",["Snapline"]="Snapline",["Ponto na cabeca"]="Head dot",["Chams"]="Chams",["Cor por role"]="Color by role",["Revelar assassino"]="Reveal murderer",["Tipo de caixa"]="Box type",["Distancia maxima"]="Max distance",["Espessura"]="Thickness",["WalkSpeed"]="WalkSpeed",["JumpPower"]="JumpPower",["Pulo infinito"]="Infinite jump",["Auto bomb jump"]="Auto bomb jump",["Wallhop"]="Wallhop",["Voar (botoes na tela)"]="Fly (on-screen buttons)",["Velocidade do voo"]="Fly speed",["Noclip"]="Noclip",["Ghost"]="Ghost",["Anti AFK"]="Anti AFK",["Anti Void"]="Anti Void",["Anti Fling"]="Anti Fling",["Coin ESP"]="Coin ESP",["Auto coletar"]="Auto collect",["Raio de coleta"]="Collect radius",["Auto farm (subsolo)"]="Auto farm (underground)",["Altura do subsolo"]="Underground height",["Modo de movimento"]="Travel mode",["Farm seguro"]="Safe farm",["Raio de seguranca"]="Safety radius",["Auto equipar"]="Auto equip",["Auto golpe"]="Auto swing",["Fugir do assassino"]="Flee murderer",["Raio de fuga"]="Flee radius",["Aimbot cabeca (HS)"]="Aimbot head",["Auto mira"]="Auto aim",["Auto atirar / golpear"]="Auto shoot / swing",["Auto kill (teleporte + golpe)"]="Auto kill (tp + hit)",["Fugir do xerife (assassino)"]="Flee sheriff",["Alcance da mira"]="Aim range",["Alcance do auto kill"]="Kill range",["Pequeno"]="Small",["Medio"]="Medium",["Grande"]="Large",["Escuro"]="Dark",["Ametista"]="Amethyst",["Rosa"]="Rose",["Ciano"]="Aqua",["Claro"]="Light",["Escurissimo"]="Darker",["Reset ESP"]="Reset ESP",["Desligar tudo"]="Unload all",["Copiar logs"]="Copy logs",["Limpar logs"]="Clear logs",["Logar lista"]="Log list",["Descobrir funcoes"]="Discover functions",["Lista de players"]="Player list"},
+es={["Alvos"]="Objetivos",["Mov"]="Mov",["Anti"]="Anti",["Farm"]="Farmear",["Combat"]="Combate",["Role"]="Rol",["Player"]="Jugadores",["Logs"]="Registros",["Config"]="Ajustes",["Nomes"]="Nombres",["Caixa"]="Caja",["Linhas"]="Lineas",["Corpo"]="Cuerpo",["Perigo"]="Peligro",["Ajuste"]="Ajuste",["Status"]="Estado",["Velocidade"]="Velocidad",["Pulo"]="Salto",["Voo"]="Vuelo",["Outros"]="Otros",["Teleporte"]="Teletransporte",["Protecao"]="Proteccion",["Info"]="Info",["Moeda"]="Monedas",["Auto farm"]="Auto farmeo",["Acoes"]="Acciones",["Arma"]="Arma",["Fuga"]="Huida",["Ajuda por papel"]="Ayuda por rol",["Servidor"]="Servidor",["Terminal"]="Terminal",["Dump"]="Volcar",["Sistema"]="Sistema",["Tamanho"]="Tamano",["Tema"]="Tema",["Idioma"]="Idioma",["Nome"]="Nombre",["Distancia"]="Distancia",["Barra de vida"]="Vida",["Esqueleto"]="Esqueleto",["Ponto na cabeca"]="Punto cabeza",["Chams"]="Chams",["Cor por role"]="Color por rol",["Revelar assassino"]="Revelar asesino",["Tipo de caixa"]="Tipo de caja",["Distancia maxima"]="Distancia max",["Espessura"]="Grosor",["Pulo infinito"]="Salto infinito",["Voar (botoes na tela)"]="Volar (botones)",["Velocidade do voo"]="Velocidad vuelo",["Noclip"]="Atravesar",["Ghost"]="Fantasma",["Anti AFK"]="Anti AFK",["Anti Void"]="Anti vacio",["Anti Fling"]="Anti fling",["Coin ESP"]="ESP monedas",["Auto coletar"]="Auto recoger",["Raio de coleta"]="Radio",["Auto farm (subsolo)"]="Auto farm (bajo suelo)",["Altura do subsolo"]="Altura subsuelo",["Modo de movimento"]="Modo movimiento",["Farm seguro"]="Farm seguro",["Raio de seguranca"]="Radio seguro",["Auto equipar"]="Auto equipar",["Auto golpe"]="Auto golpe",["Fugir do assassino"]="Huir asesino",["Raio de fuga"]="Radio huida",["Aimbot cabeca (HS)"]="Aimbot cabeza",["Auto mira"]="Auto punteria",["Auto atirar / golpear"]="Auto disparar",["Auto kill (teleporte + golpe)"]="Auto kill (tp)",["Fugir do xerife (assassino)"]="Huir sheriff",["Alcance da mira"]="Alcance mira",["Alcance do auto kill"]="Alcance kill",["Pequeno"]="Pequeno",["Medio"]="Medio",["Grande"]="Grande",["Escuro"]="Oscuro",["Ametista"]="Amatista",["Rosa"]="Rosa",["Ciano"]="Aqua",["Claro"]="Claro",["Escurissimo"]="Muy oscuro",["Reset ESP"]="Reset ESP",["Desligar tudo"]="Apagar todo",["Copiar logs"]="Copiar",["Limpar logs"]="Limpiar",["Logar lista"]="Registrar lista",["Descobrir funcoes"]="Descubrir funciones",["Lista de players"]="Lista jugadores"},
+fr={["Alvos"]="Cibles",["Mov"]="Mouv",["Anti"]="Anti",["Farm"]="Farm",["Combat"]="Combat",["Role"]="Role",["Player"]="Joueurs",["Logs"]="Logs",["Config"]="Config",["Nomes"]="Noms",["Caixa"]="Boite",["Linhas"]="Lignes",["Corpo"]="Corps",["Perigo"]="Danger",["Ajuste"]="Reglages",["Status"]="Statut",["Velocidade"]="Vitesse",["Pulo"]="Saut",["Voo"]="Vol",["Outros"]="Autres",["Teleporte"]="Teleport",["Protecao"]="Protection",["Moeda"]="Pieces",["Auto farm"]="Auto farm",["Acoes"]="Actions",["Arma"]="Arme",["Fuga"]="Fuite",["Ajuda por papel"]="Aide par role",["Servidor"]="Serveur",["Terminal"]="Terminal",["Sistema"]="Systeme",["Tamanho"]="Taille",["Tema"]="Theme",["Idioma"]="Langue",["Nome"]="Nom",["Distancia"]="Distance",["Esqueleto"]="Squelette",["Ponto na cabeca"]="Point tete",["Cor por role"]="Couleur par role",["Revelar assassino"]="Reveler meurtrier",["Tipo de caixa"]="Type de boite",["Distancia maxima"]="Distance max",["Espessura"]="Epaisseur",["Pulo infinito"]="Saut infini",["Voar (botoes na tela)"]="Voler (boutons)",["Velocidade do voo"]="Vitesse vol",["Noclip"]="Noclip",["Ghost"]="Fantome",["Anti AFK"]="Anti AFK",["Anti Void"]="Anti vide",["Anti Fling"]="Anti fling",["Coin ESP"]="ESP pieces",["Auto coletar"]="Auto collecte",["Raio de coleta"]="Rayon",["Auto farm (subsolo)"]="Auto farm (sous-sol)",["Altura do subsolo"]="Hauteur sous-sol",["Modo de movimento"]="Mode deplacement",["Farm seguro"]="Farm sur",["Raio de seguranca"]="Rayon securite",["Auto equipar"]="Auto equiper",["Auto golpe"]="Auto frappe",["Fugir do assassino"]="Fuir le meurtrier",["Raio de fuga"]="Rayon fuite",["Aimbot cabeca (HS)"]="Aimbot tete",["Auto mira"]="Auto visee",["Auto atirar / golpear"]="Auto tir",["Auto kill (teleporte + golpe)"]="Auto kill (tp)",["Fugir do xerife (assassino)"]="Fuir le sherif",["Alcance da mira"]="Portee visee",["Alcance do auto kill"]="Portee kill",["Pequeno"]="Petit",["Medio"]="Moyen",["Grande"]="Grand",["Escuro"]="Sombre",["Ametista"]="Amethyste",["Rosa"]="Rose",["Claro"]="Clair",["Reset ESP"]="Reset ESP",["Desligar tudo"]="Tout couper",["Copiar logs"]="Copier",["Limpar logs"]="Effacer",["Logar lista"]="Logger liste",["Descobrir funcoes"]="Decouvrir fonctions",["Lista de players"]="Liste joueurs"},
+it={["Alvos"]="Bersagli",["Mov"]="Mov",["Anti"]="Anti",["Farm"]="Farm",["Combat"]="Combattimento",["Role"]="Ruolo",["Player"]="Giocatori",["Logs"]="Log",["Config"]="Config",["Nomes"]="Nomi",["Caixa"]="Riquadro",["Linhas"]="Linee",["Corpo"]="Corpo",["Perigo"]="Pericolo",["Ajuste"]="Regola",["Status"]="Stato",["Velocidade"]="Velocita",["Pulo"]="Salto",["Voo"]="Volo",["Outros"]="Altro",["Teleporte"]="Teletrasporto",["Protecao"]="Protezione",["Moeda"]="Monete",["Acoes"]="Azioni",["Arma"]="Arma",["Fuga"]="Fuga",["Servidor"]="Server",["Sistema"]="Sistema",["Tamanho"]="Dimensione",["Tema"]="Tema",["Idioma"]="Lingua",["Nome"]="Nome",["Distancia"]="Distanza",["Esqueleto"]="Scheletro",["Cor por role"]="Colore per ruolo",["Revelar assassino"]="Rivela assassino",["Tipo de caixa"]="Tipo riquadro",["Distancia maxima"]="Distanza max",["Espessura"]="Spessore",["Pulo infinito"]="Salto infinito",["Velocidade do voo"]="Velocita volo",["Auto coletar"]="Auto raccolta",["Farm seguro"]="Farm sicuro",["Aimbot cabeca (HS)"]="Aimbot testa",["Auto mira"]="Auto mira",["Pequeno"]="Piccolo",["Medio"]="Medio",["Grande"]="Grande",["Escuro"]="Scuro",["Rosa"]="Rosa",["Reset ESP"]="Reset ESP",["Desligar tudo"]="Spegni tutto"},
+zh={["Alvos"]="目标",["Mov"]="移动",["Anti"]="防护",["Farm"]="刷取",["Combat"]="战斗",["Role"]="角色",["Player"]="玩家",["Logs"]="日志",["Config"]="设置",["Nomes"]="名称",["Caixa"]="方框",["Linhas"]="线条",["Corpo"]="身体",["Perigo"]="危险",["Ajuste"]="调整",["Status"]="状态",["Velocidade"]="速度",["Pulo"]="跳跃",["Voo"]="飞行",["Outros"]="其他",["Teleporte"]="传送",["Protecao"]="保护",["Moeda"]="金币",["Acoes"]="操作",["Arma"]="武器",["Fuga"]="逃跑",["Servidor"]="服务器",["Sistema"]="系统",["Tamanho"]="大小",["Tema"]="主题",["Idioma"]="语言",["Nome"]="名字",["Distancia"]="距离",["Esqueleto"]="骨骼",["Ponto na cabeca"]="头部点",["Cor por role"]="按角色着色",["Revelar assassino"]="标记杀手",["Tipo de caixa"]="方框类型",["Distancia maxima"]="最大距离",["Espessura"]="粗细",["Pulo infinito"]="无限跳",["Velocidade do voo"]="飞行速度",["Auto coletar"]="自动收集",["Farm seguro"]="安全刷取",["Aimbot cabeca (HS)"]="爆头自瞄",["Auto mira"]="自动瞄准",["Pequeno"]="小",["Medio"]="中",["Grande"]="大",["Escuro"]="深色",["Rosa"]="粉色",["Reset ESP"]="重置ESP",["Desligar tudo"]="全部关闭"},
+de={["Alvos"]="Ziele",["Mov"]="Bewegung",["Anti"]="Schutz",["Farm"]="Farmen",["Combat"]="Kampf",["Role"]="Rolle",["Player"]="Spieler",["Logs"]="Logs",["Config"]="Einstellungen",["Nomes"]="Namen",["Caixa"]="Box",["Linhas"]="Linien",["Corpo"]="Korper",["Perigo"]="Gefahr",["Ajuste"]="Feinjustierung",["Status"]="Status",["Velocidade"]="Tempo",["Pulo"]="Sprung",["Voo"]="Flug",["Outros"]="Andere",["Teleporte"]="Teleport",["Protecao"]="Schutz",["Moeda"]="Munzen",["Arma"]="Waffe",["Fuga"]="Flucht",["Servidor"]="Server",["Sistema"]="System",["Tamanho"]="Grosse",["Tema"]="Thema",["Idioma"]="Sprache",["Nome"]="Name",["Distancia"]="Distanz",["Esqueleto"]="Skelett",["Cor por role"]="Farbe nach Rolle",["Revelar assassino"]="Morder zeigen",["Distancia maxima"]="Max Distanz",["Espessura"]="Dicke",["Pulo infinito"]="Unendlich springen",["Velocidade do voo"]="Flugtempo",["Auto coletar"]="Auto sammeln",["Farm seguro"]="Sicheres Farmen",["Aimbot cabeca (HS)"]="Aimbot Kopf",["Auto mira"]="Auto Zielen",["Pequeno"]="Klein",["Medio"]="Mittel",["Grande"]="Gross",["Escuro"]="Dunkel",["Rosa"]="Rosa",["Reset ESP"]="ESP Reset",["Desligar tudo"]="Alles aus"},
+ru={["Alvos"]="Цели",["Mov"]="Движение",["Anti"]="Защита",["Farm"]="Фарм",["Combat"]="Бой",["Role"]="Роль",["Player"]="Игроки",["Logs"]="Логи",["Config"]="Настройки",["Nomes"]="Имена",["Caixa"]="Бокс",["Linhas"]="Линии",["Corpo"]="Тело",["Perigo"]="Опасность",["Ajuste"]="Настройка",["Status"]="Статус",["Velocidade"]="Скорость",["Pulo"]="Прыжок",["Voo"]="Полет",["Outros"]="Прочее",["Teleporte"]="Телепорт",["Protecao"]="Защита",["Moeda"]="Монеты",["Arma"]="Оружие",["Fuga"]="Побег",["Servidor"]="Сервер",["Sistema"]="Система",["Tamanho"]="Размер",["Tema"]="Тема",["Idioma"]="Язык",["Nome"]="Имя",["Distancia"]="Дистанция",["Esqueleto"]="Скелет",["Cor por role"]="Цвет по роли",["Revelar assassino"]="Показать убийцу",["Distancia maxima"]="Макс дистанция",["Espessura"]="Толщина",["Pulo infinito"]="Бесконечный прыжок",["Velocidade do voo"]="Скорость полета",["Auto coletar"]="Авто сбор",["Farm seguro"]="Безопасный фарм",["Aimbot cabeca (HS)"]="Аимбот в голову",["Auto mira"]="Автоприцел",["Pequeno"]="Малый",["Medio"]="Средний",["Grande"]="Большой",["Escuro"]="Темная",["Rosa"]="Роза",["Reset ESP"]="Сброс ESP",["Desligar tudo"]="Выключить все"},
+}
+local LBLREG={}
+local function T(txt)
+local d=I18N[LANG]
+if d and d[txt] then return d[txt] end
+return txt
+end
+local function applyLang()
+for _,e in ipairs(LBLREG) do
+pcall(function()
+local o=e.el
+local txt=T(e.key)
+if o.SetTitle then o:SetTitle(txt) return end
+if o.Title then o.Title.Text=txt return end
+if o.TitleLabel then o.TitleLabel.Text=txt return end
+end)
+end
+end
 
 -- ================================ UI
 if not FLUENT_OK then
@@ -1895,11 +2151,12 @@ if FLUENT_OK then
 local W=FLUENT_WINDOW
 local function sec(t,name)
 if not t then return nil end
-local okk,res=pcall(function() return t:AddSection(name) end)
+local tname=T(name)
+local okk,res=pcall(function() return t:AddSection(tname) end)
 if okk and res then return res end
-local okk2,res2=pcall(function() return t:AddSection(name,nil) end)
+local okk2,res2=pcall(function() return t:AddSection(tname,nil) end)
 if okk2 then return res2 end
-local okk3,res3=pcall(function() return t:AddLeftGroupbox(name) end)
+local okk3,res3=pcall(function() return t:AddLeftGroupbox(tname) end)
 if okk3 then return res3 end
 return nil
 end
@@ -1908,7 +2165,7 @@ local gR=sec
 local function tog(group,key,title,def,cb)
 if not group then return end
 local info={
-Title=title,
+Title=T(title),
 Default=def or false,
 Callback=function(v)
 cfg[key]=v
@@ -1916,13 +2173,44 @@ log(title..": "..tostring(v))
 if cb then cb(v) end
 end,
 }
-local okk=pcall(function() group:AddToggle(key,info) end)
-if not okk then pcall(function() group:AddToggle(info) end) end
+local el
+local okk=pcall(function() el=group:AddToggle(key,info) end)
+if not okk then pcall(function() el=group:AddToggle(info) end) end
+if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
+local function bindTouchSlider(el,minv,maxv)
+if not el or not el.Frame then return end
+local frame=el.Frame
+local function update(px)
+local ax,aw=frame.AbsolutePosition.X,frame.AbsoluteSize.X
+local rx=ax+aw-160
+local ratio=math.clamp((px-rx)/150,0,1)
+local value=minv+ratio*(maxv-minv)
+pcall(function() el:SetValue(value) end)
+end
+local dragging=false
+frame.InputBegan:Connect(function(i)
+if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
+dragging=true
+update(i.Position.X)
+end
+end)
+UIS.InputChanged:Connect(function(i)
+if dragging and (i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseMovement) then
+update(i.Position.X)
+end
+end)
+UIS.InputEnded:Connect(function(i)
+if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
+dragging=false
+end
+end)
+end
+
 local function sld(group,key,title,minv,maxv,def,cb)
 if not group then return end
 local info={
-Title=title,
+Title=T(title),
 Default=def or minv,
 Min=minv,
 Max=maxv,
@@ -1932,24 +2220,31 @@ cfg[key]=v
 if cb then cb(v) end
 end,
 }
-local okk=pcall(function() group:AddSlider(key,info) end)
-if not okk then pcall(function() group:AddSlider(info) end) end
+local el
+local okk=pcall(function() el=group:AddSlider(key,info) end)
+if not okk then pcall(function() el=group:AddSlider(info) end) end
+if el then
+LBLREG[#LBLREG+1]={el=el,key=title}
+bindTouchSlider(el,minv,maxv)
+end
 end
 local function btn(group,title,cb)
 if not group then return end
 local info={
-Title=title,
+Title=T(title),
 Callback=function()
 local okk,e=pcall(cb)
 if not okk then log("erro: "..tostring(e)) end
 end,
 }
-local okk=pcall(function() group:AddButton(title,info) end)
-if not okk then pcall(function() group:AddButton(info) end) end
+local el
+local okk=pcall(function() el=group:AddButton(T(title),info) end)
+if not okk then pcall(function() el=group:AddButton(info) end) end
+if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
 local function lbl(group,text)
 if not group then return end
-local okk=pcall(function() group:AddParagraph(text) end)
+local okk=pcall(function() group:AddParagraph(T(text)) end)
 if not okk then
 pcall(function() group:AddParagraph({Title=text,Content=""}) end)
 end
@@ -1958,7 +2253,7 @@ end
 local function drop(group,key,title,values,def,cb)
 if not group then return end
 local info={
-Title=title,
+Title=T(title),
 Values=values,
 Default=def,
 Multi=false,
@@ -1966,8 +2261,10 @@ Callback=function(v)
 if cb then cb(v) end
 end,
 }
-local okk=pcall(function() group:AddDropdown(key,info) end)
-if not okk then pcall(function() group:AddDropdown(info) end) end
+local el
+local okk=pcall(function() el=group:AddDropdown(key,info) end)
+if not okk then pcall(function() el=group:AddDropdown(info) end) end
+if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
 
 local function addTab(name,icon)
@@ -2061,19 +2358,7 @@ local m4=g(T.MOV,"Outros")
 tog(m4,"noclip","Noclip",cfg.noclip)
 tog(m4,"ghost","Ghost",cfg.ghost)
 local m5R=gR(T.MOV,"Teleporte")
-for _,pl in ipairs(Players:GetPlayers()) do
-if pl~=LP then
-local target=pl
-btn(m5R,"TP: "..pl.Name,function()
-local ch=myChar()
-local tgt=target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-if ch and tgt then
-ch:PivotTo(CFrame.new(tgt.Position+Vector3.new(0,4,0)))
-log("tp -> "..target.Name)
-end
-end)
-end
-end
+lbl(m5R,"teleporte por player agora fica na aba Player")
 
 -- ANTI
 local a1=g(T.ANTI,"Protecao")
@@ -2091,7 +2376,15 @@ tog(f1,"coin_esp","Coin ESP",cfg.coin_esp)
 tog(f1,"autocollect","Auto coletar",cfg.autocollect)
 sld(f1,"coinradius","Raio de coleta",20,600,cfg.coinradius)
 local f2=g(T.FARM,"Auto farm")
+drop(f2,"travel","Modo de movimento",{"Teleporte","Voo","Andar"},"Teleporte",function(v)
+if v=="Voo" then cfg.travel="fly"
+elseif v=="Andar" then cfg.travel="walk"
+else cfg.travel="tp" end
+log("modo de movimento: "..cfg.travel)
+end)
 tog(f2,"autofarm","Auto farm (subsolo)",cfg.autofarm)
+tog(f2,"farmsafe","Farm seguro (foge do assassino)",cfg.farmsafe)
+sld(f2,"farmradius","Raio de seguranca",20,300,cfg.farmradius)
 sld(f2,"undery","Altura do subsolo",-200,0,cfg.undery)
 local f3R=gR(T.FARM,"Acoes")
 btn(f3R,"Coletar mais proxima",function()
@@ -2133,7 +2426,9 @@ end)
 
 -- PLAYER
 local p1=g(T.PLAYER,"Servidor")
-lbl(p1,"clique em logar pra ver nome/role/tools")
+btn(p1,"Lista de players",function() openPlayerList() end)
+btn(p1,"Descobrir funcoes",function() discoverFunctions() end)
+lbl(p1,"TP e lista completa no botao Lista de players")
 btn(p1,"Logar lista",function()
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
@@ -2154,6 +2449,21 @@ for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
 
 -- CONFIG
+local langBox=g(T.CONFIG,"Idioma")
+drop(langBox,"lang","Idioma",{"Portugues","English","Espanol","Francais","Italiano","Deutsch","Russian","Chinese"},"Portugues",function(v)
+if v=="English" then LANG="en"
+elseif v=="Espanol" then LANG="es"
+elseif v=="Francais" then LANG="fr"
+elseif v=="Italiano" then LANG="it"
+elseif v=="Deutsch" then LANG="de"
+elseif v=="Russian" then LANG="ru"
+elseif v=="Chinese" then LANG="zh"
+else LANG="pt" end
+applyLang()
+log("idioma: "..LANG)
+pcall(function() Fluent:Notify({Title="NIGHT",Content="idioma: "..LANG,Duration=4}) end)
+end)
+
 local s1=g(T.CONFIG,"Sistema")
 btn(s1,"Reset ESP",function() clearESP(); clearCoins(); log("reset") end)
 btn(s1,"Desligar tudo",function()
@@ -2174,12 +2484,16 @@ end
 us.Scale=v
 log("escala do menu: "..v)
 end
-btn(s3R,"Pequeno",function() setUIScale(0.8) end)
-btn(s3R,"Medio",function() setUIScale(1) end)
-btn(s3R,"Grande",function() setUIScale(1.15) end)
+btn(s3R,"Pequeno",function() setUIScale(0.7) end)
+btn(s3R,"Medio",function() setUIScale(0.85) end)
+btn(s3R,"Grande",function() setUIScale(1) end)
+setUIScale(0.85)
 
 local s2R=gR(T.CONFIG,"Tema")
 btn(s2R,"Escuro",function() pcall(function() Fluent:SetTheme("Dark") end) end)
+btn(s2R,"Escurissimo",function() pcall(function() Fluent:SetTheme("Darker") end) end)
+btn(s2R,"Claro",function() pcall(function() Fluent:SetTheme("Light") end) end)
+btn(s2R,"Ciano",function() pcall(function() Fluent:SetTheme("Aqua") end) end)
 btn(s2R,"Ametista",function() pcall(function() Fluent:SetTheme("Amethyst") end) end)
 btn(s2R,"Rosa",function() pcall(function() Fluent:SetTheme("Rose") end) end)
 
