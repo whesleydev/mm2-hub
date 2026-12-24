@@ -111,6 +111,7 @@ notifymurderer=false,flingmurderer=false,autogun=false,
 follow=false,follow_target=nil,
 farmhover=true,farmhide_dist=30,collect_dist=12,
 pickup=false,pickup_radius=45,silent=false,autokill_onlymurderer=false,skin=false,
+dumphook=false,silent_remote="",silent_remote_on=false,
 -- ui
 blur=true,
 }
@@ -860,6 +861,7 @@ end
 local lerpAmt=0.5
 if style=="Insta" then lerpAmt=1
 elseif style=="Suave" then lerpAmt=math.clamp((cfg.aimsmooth or 50)/100,0.1,0.9) end
+if tdist<=cfg.aimdist then LASTAIM=aimPos end
 if cfg.aim and tdist<=cfg.aimdist then
 local want=CFrame.new(cam.CFrame.Position,aimPos)
 cam.CFrame=cam.CFrame:Lerp(want,lerpAmt)
@@ -912,6 +914,90 @@ end)
 task.wait(0.06)
 end
 end)
+
+-- ================================ DUMP & SILENT HOOK
+HOOK={on=false,silent=false,calls=0,installed=false}
+local oldNamecall=nil
+
+local function argStr(a)
+local ty=typeof(a)
+if ty=="Vector3" then return string.format("V3(%.1f,%.1f,%.1f)",a.X,a.Y,a.Z) end
+if ty=="CFrame" then
+local q=a.Position
+return string.format("CF(%.1f,%.1f,%.1f)",q.X,q.Y,q.Z)
+end
+if ty=="Instance" then return a.ClassName..":"..a.Name end
+if ty=="table" then local n=0 for _ in pairs(a) do n=n+1 end return "table("..n..")" end
+if ty=="string" then
+if #a>40 then return a:sub(1,40)..".." end
+return a
+end
+return tostring(a)
+end
+
+local function installHook()
+if HOOK.installed then return true end
+if not hookmetamethod or not getnamecallmethod then
+log("hook: executor sem hookmetamethod")
+return false
+end
+local ok=pcall(function()
+oldNamecall=hookmetamethod(game,"__namecall",function(self,...)
+local method=getnamecallmethod()
+local okc,isRem=pcall(function() return self:IsA("RemoteEvent") end)
+if method=="FireServer" and okc and isRem then
+local args={...}
+if HOOK.silent and LASTAIM and (cfg.silent_remote=="*" or self.Name==cfg.silent_remote) then
+for i=1,#args do
+local v=args[i]
+if typeof(v)=="Vector3" then
+args[i]=LASTAIM
+elseif typeof(v)=="CFrame" then
+args[i]=CFrame.lookAt(v.Position,LASTAIM)
+end
+end
+HOOK.calls=HOOK.calls+1
+end
+if HOOK.on then
+local parts={}
+for i=1,#args do parts[i]=argStr(args[i]) end
+log(">> "..self.Name.." ("..#args..") "..table.concat(parts,", "))
+end
+return oldNamecall(self,table.unpack(args))
+end
+return oldNamecall(self,...)
+end)
+end)
+HOOK.installed=ok
+log(ok and "hook instalado" or "hook falhou")
+return ok
+end
+
+local function remoteList(filter)
+local out={}
+for _,svcName in ipairs({"ReplicatedStorage","Workspace"}) do
+local svc=game:GetService(svcName)
+for _,d in ipairs(svc:GetDescendants()) do
+if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") or d:IsA("UnreliableRemoteEvent") then
+if filter=="" or string.find(string.lower(d.Name),string.lower(filter),1,true) then
+out[#out+1]=d
+end
+end
+end
+end
+return out
+end
+
+local function dumpRemotes(filter)
+filter=filter or ""
+local list=remoteList(filter)
+log("=== REMOTES ("..#list..") filtro:'"..filter.."' ===")
+for _,d in ipairs(list) do
+log(d.ClassName.." | "..d:GetFullName())
+end
+if #list==0 then log("nada encontrado") end
+return list
+end
 
 -- ================================ ESP DIAGNOSTICO
 local function espReason(pl)
@@ -1712,6 +1798,21 @@ for k,v in pairs(d) do I18N[lang][k]=v end
 end
 end
 
+local I18N_EXTRA3={
+en={["DUMP"]="DUMP",["Dump"]="Dump",["Remotes"]="Remotes",["Filtro"]="Filter",["Listar remotes"]="List remotes",["Copiar lista"]="Copy list",["Hook: logar FireServer"]="Hook: log FireServer",["Remote do silent (ou *)"]="Silent remote (or *)",["Silent remoto ON"]="Remote silent ON",["Status do hook"]="Hook status",["Limpar logs"]="Clear logs"},
+es={["DUMP"]="VOLCAR",["Dump"]="Volcar",["Remotes"]="Remotos",["Filtro"]="Filtro",["Listar remotes"]="Listar remotos",["Copiar lista"]="Copiar lista",["Hook: logar FireServer"]="Hook: registrar FireServer",["Remote do silent (ou *)"]="Remote silent (o *)",["Silent remoto ON"]="Silent remoto ON",["Status do hook"]="Estado hook",["Limpar logs"]="Limpiar logs"},
+fr={["DUMP"]="DUMP",["Dump"]="Dump",["Remotes"]="Remotes",["Filtro"]="Filtre",["Listar remotes"]="Lister remotes",["Copiar lista"]="Copier liste",["Hook: logar FireServer"]="Hook: log FireServer",["Remote do silent (ou *)"]="Remote silent (ou *)",["Silent remoto ON"]="Remote silent ON",["Status do hook"]="Etat hook",["Limpar logs"]="Effacer logs"},
+it={["DUMP"]="DUMP",["Dump"]="Dump",["Remotes"]="Remoti",["Filtro"]="Filtro",["Listar remotes"]="Elenca remoti",["Copiar lista"]="Copia lista",["Hook: logar FireServer"]="Hook: log FireServer",["Remote do silent (ou *)"]="Remote silent (o *)",["Silent remoto ON"]="Silent remoto ON",["Status do hook"]="Stato hook",["Limpar logs"]="Pulisci log"},
+de={["DUMP"]="DUMP",["Dump"]="Dump",["Remotes"]="Remotes",["Filtro"]="Filter",["Listar remotes"]="Remotes listen",["Copiar lista"]="Liste kopieren",["Hook: logar FireServer"]="Hook: FireServer loggen",["Remote do silent (ou *)"]="Silent Remote (oder *)",["Silent remoto ON"]="Remote silent AN",["Status do hook"]="Hook Status",["Limpar logs"]="Logs leeren"},
+ru={["DUMP"]="ДАМП",["Dump"]="Дамп",["Remotes"]="Ремоуты",["Filtro"]="Фильтр",["Listar remotes"]="Список ремоутов",["Copiar lista"]="Копировать список",["Hook: logar FireServer"]="Хук: лог FireServer",["Remote do silent (ou *)"]="Ремоут silent (или *)",["Silent remoto ON"]="Silent ремоут ВКЛ",["Status do hook"]="Статус хука",["Limpar logs"]="Очистить логи"},
+zh={["DUMP"]="导出",["Dump"]="导出",["Remotes"]="远程",["Filtro"]="筛选",["Listar remotes"]="列出远程",["Copiar lista"]="复制列表",["Hook: logar FireServer"]="钩子：记录FireServer",["Remote do silent (ou *)"]="静默远程（或*）",["Silent remoto ON"]="远程静默开",["Status do hook"]="钩子状态",["Limpar logs"]="清空日志"},
+}
+for lang,d in pairs(I18N_EXTRA3) do
+if I18N[lang] then
+for k,v in pairs(d) do I18N[lang][k]=v end
+end
+end
+
 local LBLREG={}
 local function regText(obj,key,upper,pad)
 LBLREG[#LBLREG+1]={obj=obj,key=key,upper=upper,pad=pad}
@@ -2094,6 +2195,40 @@ end)
 return b
 end
 
+local function input(page,label,key,ph)
+local row=card(page,52)
+local l=Instance.new("TextLabel")
+l.BackgroundTransparency=1
+l.Size=UDim2.new(1,0,0,16)
+l.Position=UDim2.fromOffset(12,4)
+l.Font=Enum.Font.Gotham
+l.TextSize=11
+l.TextColor3=THEME.text
+l.TextXAlignment=Enum.TextXAlignment.Left
+regText(l,label)
+l.Parent=row
+local tb=Instance.new("TextBox")
+tb.Size=UDim2.new(1,-24,0,24)
+tb.Position=UDim2.fromOffset(12,22)
+tb.BackgroundColor3=Color3.fromRGB(20,22,28)
+tb.BorderSizePixel=0
+tb.Font=Enum.Font.Code
+tb.TextSize=11
+tb.TextColor3=THEME.text
+tb.TextXAlignment=Enum.TextXAlignment.Left
+tb.PlaceholderText=ph or ""
+tb.PlaceholderColor3=Color3.fromRGB(110,116,130)
+tb.Text=cfg[key] or ""
+tb.ClearTextOnFocus=false
+tb.Parent=row
+corner(tb,6)
+tb.FocusLost:Connect(function()
+cfg[key]=tb.Text
+log(label..": "..tb.Text)
+end)
+return tb
+end
+
 local function seg(page,label,key,opts,onChange)
 local head=Instance.new("TextLabel")
 head.Size=UDim2.new(1,0,0,13)
@@ -2147,6 +2282,7 @@ local TABS={
 {"ROLE","Role"},
 {"PLAYER","Player"},
 {"LOGS","Logs"},
+{"DUMP","Dump"},
 {"CONFIG","Config"},
 }
 
@@ -2596,6 +2732,38 @@ end
 end)
 button(pgL,"Limpar",function() LOGS={}; refreshLogs() end,Color3.fromRGB(70,40,40))
 
+-- ========== DUMP & SILENT
+local pgD=newPage("DUMP")
+section(pgD,"REMOTES")
+input(pgD,"Filtro","dump_filter","knife / gun / hit")
+button(pgD,"Listar remotes",function()
+dumpRemotes(cfg.dump_filter or "")
+end)
+button(pgD,"Copiar lista",function()
+local list=dumpRemotes(cfg.dump_filter or "")
+local out={}
+for _,d in ipairs(list) do out[#out+1]=d:GetFullName() end
+if setclipboard then pcall(setclipboard,table.concat(out,"
+")) end
+log("lista copiada ("..#out..")")
+end)
+section(pgD,"HOOK (SILENT AIM)")
+toggle(pgD,"Hook: logar FireServer","dumphook",function(v)
+installHook()
+HOOK.on=v
+log(v and "hook log: ON (ataca e ve no console)" or "hook log: OFF")
+end)
+input(pgD,"Remote do silent (ou *)","silent_remote","KnifeHit")
+toggle(pgD,"Silent remoto ON","silent_remote_on",function(v)
+local ok=installHook()
+HOOK.silent=v and ok
+log(v and ("silent remoto: "..cfg.silent_remote) or "silent remoto: OFF")
+end)
+button(pgD,"Status do hook",function()
+log("instalado:"..tostring(HOOK.installed).." log:"..tostring(HOOK.on).." silent:"..tostring(HOOK.silent).." reescritas:"..HOOK.calls.." alvo:"..tostring(LASTAIM))
+end)
+button(pgD,"Limpar logs",function() LOGS={} end)
+
 -- ========== CONFIG
 local pgS=newPage("CONFIG")
 section(pgS,"Idioma")
@@ -2896,6 +3064,22 @@ local okk=pcall(function() el=group:AddButton(T(title),info) end)
 if not okk then pcall(function() el=group:AddButton(info) end) end
 if el then LBLREG[#LBLREG+1]={el=el,key=title} end
 end
+local function inp(group,key,title,def,cb)
+if not group then return end
+local info={
+Title=T(title),
+Default=def or "",
+Placeholder=def or "",
+Callback=function(v)
+if cb then cb(v) else cfg[key]=v end
+end,
+}
+local el
+local okk=pcall(function() el=group:AddInput(key,info) end)
+if not okk then pcall(function() el=group:AddInput(info) end) end
+if el then LBLREG[#LBLREG+1]={el=el,key=title} end
+end
+
 local function lbl(group,text)
 if not group then return end
 local okk=pcall(function() group:AddParagraph(T(text)) end)
@@ -2937,6 +3121,7 @@ T.ANTI=addTab("Anti","shield")
 T.FARM=addTab("Farm","coins")
 T.COMBAT=addTab("Combat","swords")
 T.PLAYER=addTab("Player","users")
+T.DUMP=addTab("Dump","code")
 T.LOGS=addTab("Logs","terminal")
 T.ROLE=addTab("Role","sword")
 	T.CONFIG=addTab("Config","settings")
@@ -3149,6 +3334,33 @@ local l2R=gR(T.LOGS,"Dump")
 btn(l2R,"Logar jogadores",function()
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
+
+-- DUMP
+local d1=g(T.DUMP,"Remotes")
+inp(d1,"dump_filter","Filtro","")
+btn(d1,"Listar remotes",function() dumpRemotes(cfg.dump_filter or "") end)
+btn(d1,"Copiar lista",function()
+local list=dumpRemotes(cfg.dump_filter or "")
+local out={}
+for _,d in ipairs(list) do out[#out+1]=d:GetFullName() end
+if setclipboard then pcall(setclipboard,table.concat(out,"\n")) end
+log("lista copiada ("..#out..")")
+end)
+local d2=g(T.DUMP,"Silent aim (remoto)")
+tog(d2,"dumphook","Hook: logar FireServer",cfg.dumphook,function(v)
+installHook()
+HOOK.on=v
+end)
+inp(d2,"silent_remote","Remote do silent (ou *)","KnifeHit")
+tog(d2,"silent_remote_on","Silent remoto ON",cfg.silent_remote_on,function(v)
+local ok=installHook()
+HOOK.silent=v and ok
+log(v and ("silent remoto: "..cfg.silent_remote) or "silent remoto: OFF")
+end)
+btn(d2,"Status do hook",function()
+log("instalado:"..tostring(HOOK.installed).." log:"..tostring(HOOK.on).." silent:"..tostring(HOOK.silent).." reescritas:"..HOOK.calls)
+end)
+btn(d2,"Limpar logs",function() LOGS={} end)
 
 -- CONFIG
 local langBox=g(T.CONFIG,"Idioma")
