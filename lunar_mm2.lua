@@ -13,11 +13,27 @@ local TweenService = game:GetService("TweenService")
 
 local Fluent=nil
 local FLUENT_WINDOW=nil
-pcall(function()
-Fluent=loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Fluent.lua"))()
+local FLUENT_ERR=""
+do
+local urls={
+"https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua",
+"https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Fluent.lua",
+"https://raw.githubusercontent.com/dawid-scripts/Fluent/main/Fluent.lua",
+}
+for _,u in ipairs(urls) do
+if not Fluent then
+local okk,res=pcall(function()
+return loadstring(game:HttpGet(u))()
 end)
+if okk and type(res)=="table" and res.CreateWindow then
+Fluent=res
+else
+FLUENT_ERR=FLUENT_ERR.."| "..tostring(res):sub(1,70).." "
+end
+end
+end
 if Fluent then
-local okw=pcall(function()
+local okw,werr=pcall(function()
 FLUENT_WINDOW=Fluent:CreateWindow({
 Title="NIGHT",
 SubTitle="mm2 - mobile",
@@ -29,7 +45,11 @@ MinimizeKey=Enum.KeyCode.RightControl,
 Transparency=0.15,
 })
 end)
-if not okw then FLUENT_WINDOW=nil end
+if not okw then
+FLUENT_WINDOW=nil
+FLUENT_ERR=FLUENT_ERR.."| CreateWindow: "..tostring(werr)
+end
+end
 end
 local FLUENT_OK=(Fluent~=nil and FLUENT_WINDOW~=nil)
 
@@ -1714,6 +1734,23 @@ selectTab("ESP")
 main.Visible=false
 open=false
 task.delay(0.15,function() setOpen(true) end)
+do
+local toast=Instance.new("TextLabel")
+toast.Size=UDim2.new(1,-20,0,46)
+toast.Position=UDim2.new(0,10,0,54)
+toast.BackgroundColor3=Color3.fromRGB(44,18,18)
+toast.BackgroundTransparency=0.08
+toast.BorderSizePixel=0
+toast.TextWrapped=true
+toast.Font=Enum.Font.Code
+toast.TextSize=10
+toast.TextColor3=Color3.fromRGB(255,170,170)
+toast.TextXAlignment=Enum.TextXAlignment.Left
+toast.Text="fluent falhou: "..tostring(FLUENT_ERR)
+toast.Parent=gui
+corner(toast,8)
+task.delay(14,function() if toast then toast:Destroy() end end)
+end
 log("Night v4 carregado")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
@@ -1979,7 +2016,7 @@ end
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
-log("ui: "..(FLUENT_OK and "fluent" or "night"))
+log("ui: "..(FLUENT_OK and "fluent" or ("night | fluent falhou: "..tostring(FLUENT_ERR))))
 
 end)
 
