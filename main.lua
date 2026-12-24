@@ -1,7 +1,7 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
-local NIGHT_VER="6.8"
+local NIGHT_VER="6.9"
 print("[NIGHT] v"..NIGHT_VER.." iniciando")
 
 local ok, err = pcall(function()
@@ -242,7 +242,7 @@ end
 local espGui=Instance.new("ScreenGui")
 espGui.Name="NightESP"; espGui.IgnoreGuiInset=true; espGui.ResetOnSpawn=false
 espGui.DisplayOrder=4; espGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-pcall(function() espGui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
+pcall(function() espGui.Parent=LP:WaitForChild("PlayerGui") end)
 if not espGui.Parent then espGui.Parent=LP:WaitForChild("PlayerGui") end
 
 local HAS_DRAWING=false
@@ -1211,7 +1211,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.8"
+local VERSION="6.9"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
@@ -2093,7 +2093,7 @@ end)
 local padGui=Instance.new("ScreenGui")
 padGui.Name="NightPad"; padGui.IgnoreGuiInset=true; padGui.ResetOnSpawn=false
 padGui.DisplayOrder=90
-pcall(function() padGui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
+pcall(function() padGui.Parent=LP:WaitForChild("PlayerGui") end)
 if not padGui.Parent then padGui.Parent=LP:WaitForChild("PlayerGui") end
 
 local pad=Instance.new("Frame")
@@ -4040,7 +4040,7 @@ do
 local fgui=Instance.new("ScreenGui")
 fgui.Name="NightToggle"; fgui.IgnoreGuiInset=true; fgui.ResetOnSpawn=false
 fgui.DisplayOrder=1000
-pcall(function() fgui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
+pcall(function() fgui.Parent=LP:WaitForChild("PlayerGui") end)
 if not fgui.Parent then fgui.Parent=LP:WaitForChild("PlayerGui") end
 
 local fb=Instance.new("TextButton")
