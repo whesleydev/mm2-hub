@@ -13,11 +13,13 @@ local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 
+local USE_FLUENT=false
 local Fluent=nil
 local FLUENT_WINDOW=nil
 local FLUENT_ERR=""
-print("[NIGHT] carregando fluent...")
 do
+if USE_FLUENT then
+print("[NIGHT] carregando fluent...")
 local urls={
 "https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua",
 "https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Fluent.lua",
@@ -54,7 +56,8 @@ FLUENT_ERR=FLUENT_ERR.."| CreateWindow: "..tostring(werr)
 end
 end
 end
-local FLUENT_OK=(Fluent~=nil and FLUENT_WINDOW~=nil)
+end
+local FLUENT_OK=(USE_FLUENT and Fluent~=nil and FLUENT_WINDOW~=nil)
 
 local t0=os.clock()
 while not Players.LocalPlayer and os.clock()-t0<10 do task.wait(0.1) end
@@ -918,6 +921,39 @@ task.wait(0.06)
 end
 end)
 
+-- ================================ WATCHDOG DE MOVIMENTO
+local function unlockChar()
+local ch,root,hum=myChar()
+if not ch then return false end
+pcall(function() if hum then
+hum.PlatformStand=false
+hum.WalkSpeed=cfg.walkspeed
+hum.JumpPower=cfg.jumppower
+hum.JumpHeight=7.2
+hum.Sit=false
+end end)
+pcall(function() if root then
+root.Anchored=false
+end end)
+log("personagem destravado")
+return true
+end
+
+task.spawn(function()
+while running do
+pcall(function()
+if cfg.fly or cfg.autofarm then return end
+local ch,root,hum=myChar()
+if hum then
+if hum.PlatformStand then hum.PlatformStand=false end
+if hum.WalkSpeed<1 then hum.WalkSpeed=cfg.walkspeed end
+end
+if root and root.Anchored then root.Anchored=false end
+end)
+task.wait(1)
+end
+end)
+
 -- ================================ DUMP & SILENT HOOK
 HOOK={on=false,silent=false,calls=0,installed=false}
 local oldNamecall=nil
@@ -976,14 +1012,25 @@ log(ok and "hook instalado" or "hook falhou")
 return ok
 end
 
+local function svcOf(n)
+local ok,s=pcall(function() return game:GetService(n) end)
+if not ok or typeof(s)~="Instance" then
+s=game:FindFirstChild(n)
+end
+if typeof(s)=="Instance" then return s end
+return nil
+end
+
 local function remoteList(filter)
 local out={}
-for _,svcName in ipairs({"ReplicatedStorage","Workspace"}) do
-local svc=game:GetService(svcName)
+for _,svcName in ipairs({"ReplicatedStorage","Workspace","Players"}) do
+local svc=svcOf(svcName)
+if svc then
 for _,d in ipairs(svc:GetDescendants()) do
 if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") or d:IsA("UnreliableRemoteEvent") then
 if filter=="" or string.find(string.lower(d.Name),string.lower(filter),1,true) then
 out[#out+1]=d
+end
 end
 end
 end
@@ -1211,7 +1258,8 @@ end)
 
 -- ================================ PLAYERS (modal + descobrir funcoes)
 local function discoverFunctions()
-local rs=game:GetService("ReplicatedStorage")
+local rs=svcOf("ReplicatedStorage")
+if not rs then log("sem ReplicatedStorage") return end
 local list={}
 for _,d in ipairs(rs:GetDescendants()) do
 if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
@@ -2750,13 +2798,71 @@ for _,d in ipairs(list) do out[#out+1]=d:GetFullName() end
 if setclipboard then pcall(setclipboard,table.concat(out,"\n")) end
 log("lista copiada ("..#out..")")
 end)
+local fillRemotes
+button(pgD,"Atualizar lista",function() if fillRemotes then fillRemotes() end end)
+local remCount=Instance.new("TextLabel")
+remCount.Size=UDim2.new(1,0,0,14)
+remCount.BackgroundTransparency=1
+remCount.Font=Enum.Font.Code
+remCount.TextSize=10
+remCount.TextColor3=THEME.sub
+remCount.TextXAlignment=Enum.TextXAlignment.Left
+remCount.Text="  toque: listar"
+remCount.Parent=pgD
+
+local remList=Instance.new("ScrollingFrame")
+remList.Size=UDim2.new(1,0,0,160)
+remList.BackgroundColor3=Color3.fromRGB(11,12,15)
+remList.BorderSizePixel=0
+remList.ScrollBarThickness=3
+remList.ScrollBarImageColor3=THEME.line
+remList.CanvasSize=UDim2.new()
+remList.Parent=pgD
+corner(remList,8)
+local remLay=Instance.new("UIListLayout")
+remLay.Padding=UDim.new(0,2)
+remLay.Parent=remList
+local remPad=Instance.new("UIPadding")
+remPad.PaddingTop=UDim.new(0,4)
+remPad.PaddingLeft=UDim.new(0,4)
+remPad.PaddingRight=UDim.new(0,4)
+remPad.Parent=remList
+
+local remTB=nil
+fillRemotes=function()
+for _,c in ipairs(remList:GetChildren()) do
+if c:IsA("TextButton") then c:Destroy() end
+end
+local list=remoteList(cfg.dump_filter or "")
+remCount.Text="  "..#list.." remotes (toque = silent)"
+for _,d in ipairs(list) do
+local b=Instance.new("TextButton")
+b.Size=UDim2.new(1,-4,0,24)
+b.BackgroundColor3=Color3.fromRGB(26,30,38)
+b.BorderSizePixel=0
+b.Font=Enum.Font.Code
+b.TextSize=10
+b.TextColor3=THEME.text
+b.TextXAlignment=Enum.TextXAlignment.Left
+b.Text="  "..d.Name.."   ["..d.ClassName:gsub("Remote","").."]"
+b.Parent=remList
+corner(b,6)
+b.Activated:Connect(function()
+cfg.silent_remote=d.Name
+if remTB then remTB.Text=d.Name end
+log("silent remote: "..d.Name)
+end)
+end
+remList.CanvasSize=UDim2.fromOffset(0,#list*26+8)
+end
+
 section(pgD,"HOOK (SILENT AIM)")
 toggle(pgD,"Hook: logar FireServer","dumphook",function(v)
 installHook()
 HOOK.on=v
 log(v and "hook log: ON (ataca e ve no console)" or "hook log: OFF")
 end)
-input(pgD,"Remote do silent (ou *)","silent_remote","KnifeHit")
+remTB=input(pgD,"Remote do silent (ou *)","silent_remote","KnifeHit")
 toggle(pgD,"Silent remoto ON","silent_remote_on",function(v)
 local ok=installHook()
 HOOK.silent=v and ok
@@ -2828,6 +2934,10 @@ sx2=sx2+94
 end
 
 section(pgS,"SISTEMA")
+button(pgS,"Destravar personagem",function()
+pcall(stopFly)
+unlockChar()
+end,Color3.fromRGB(58,84,110))
 button(pgS,"Reset ESP",function() clearESP(); clearCoins(); log("reset") end,Color3.fromRGB(70,50,50))
 button(pgS,"Desligar tudo",function()
 running=false
