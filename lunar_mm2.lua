@@ -11,6 +11,28 @@ local Workspace = game:GetService("Workspace")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 
+local Fluent=nil
+local FLUENT_WINDOW=nil
+pcall(function()
+Fluent=loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Fluent.lua"))()
+end)
+if Fluent then
+local okw=pcall(function()
+FLUENT_WINDOW=Fluent:CreateWindow({
+Title="NIGHT",
+SubTitle="mm2 - mobile",
+TabWidth=150,
+Size=UDim2.fromOffset(560,420),
+Acrylic=false,
+Theme="Dark",
+MinimizeKey=Enum.KeyCode.RightControl,
+Transparency=0.15,
+})
+end)
+if not okw then FLUENT_WINDOW=nil end
+end
+local FLUENT_OK=(Fluent~=nil and FLUENT_WINDOW~=nil)
+
 local t0=os.clock()
 while not Players.LocalPlayer and os.clock()-t0<10 do task.wait(0.1) end
 local LP=Players.LocalPlayer
@@ -821,7 +843,72 @@ task.wait(0.15)
 end
 end)
 
+-- ================================ PAD DE VOO
+local padGui=Instance.new("ScreenGui")
+padGui.Name="NightPad"; padGui.IgnoreGuiInset=true; padGui.ResetOnSpawn=false
+padGui.DisplayOrder=90
+pcall(function() padGui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
+if not padGui.Parent then padGui.Parent=LP:WaitForChild("PlayerGui") end
+
+local pad=Instance.new("Frame")
+pad.Size=UDim2.fromOffset(70,158)
+pad.Position=UDim2.new(1,-84,0.5,-79)
+pad.BackgroundTransparency=1
+pad.Visible=false
+pad.Parent=padGui
+
+local function padBtn(txt,y)
+local b=Instance.new("TextButton")
+b.Size=UDim2.fromOffset(64,64)
+b.Position=UDim2.fromOffset(3,y)
+b.BackgroundColor3=Color3.fromRGB(22,26,34)
+b.BackgroundTransparency=0.25
+b.BorderSizePixel=0
+b.Text=txt
+b.Font=Enum.Font.GothamBlack
+b.TextSize=22
+b.TextColor3=Color3.fromRGB(150,186,255)
+b.AutoButtonColor=false
+b.Parent=pad
+local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(1,0); c.Parent=b
+local st=Instance.new("UIStroke")
+st.Color=Color3.fromRGB(150,186,255); st.Thickness=1.4; st.Transparency=0.35; st.Parent=b
+return b
+end
+
+local padUp=padBtn("▲",0)
+local padDown=padBtn("▼",78)
+
+padUp.InputBegan:Connect(function(i)
+if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
+flyUp=true
+padUp.BackgroundColor3=Color3.fromRGB(48,78,120)
+end
+end)
+padUp.InputEnded:Connect(function()
+flyUp=false
+padUp.BackgroundColor3=Color3.fromRGB(22,26,34)
+end)
+padDown.InputBegan:Connect(function(i)
+if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then
+flyDown=true
+padDown.BackgroundColor3=Color3.fromRGB(48,78,120)
+end
+end)
+padDown.InputEnded:Connect(function()
+flyDown=false
+padDown.BackgroundColor3=Color3.fromRGB(22,26,34)
+end)
+
+task.spawn(function()
+while running do
+pcall(function() pad.Visible=cfg.fly end)
+task.wait(0.15)
+end
+end)
+
 -- ================================ UI
+if not FLUENT_OK then
 local blur=Instance.new("BlurEffect")
 blur.Name="NightBlur"; blur.Size=20; blur.Enabled=false; blur.Parent=Lighting
 
@@ -1631,6 +1718,268 @@ log("Night v4 carregado")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
+end
+
+if FLUENT_OK then
+local W=FLUENT_WINDOW
+local function g(t,name)
+local okk,res=pcall(function() return t:AddLeftGroupbox(name) end)
+if okk then return res end
+end
+local function gR(t,name)
+local okk,res=pcall(function() return t:AddRightGroupbox(name) end)
+if okk then return res end
+end
+local function tog(group,key,title,def,cb)
+if not group then return end
+local info={
+Title=title,
+Default=def or false,
+Callback=function(v)
+cfg[key]=v
+log(title..": "..tostring(v))
+if cb then cb(v) end
+end,
+}
+local okk=pcall(function() group:AddToggle(key,info) end)
+if not okk then pcall(function() group:AddToggle(info) end) end
+end
+local function sld(group,key,title,minv,maxv,def,cb)
+if not group then return end
+local info={
+Title=title,
+Default=def or minv,
+Min=minv,
+Max=maxv,
+Rounding=0,
+Callback=function(v)
+cfg[key]=v
+if cb then cb(v) end
+end,
+}
+local okk=pcall(function() group:AddSlider(key,info) end)
+if not okk then pcall(function() group:AddSlider(info) end) end
+end
+local function btn(group,title,cb)
+if not group then return end
+pcall(function()
+group:AddButton({
+Title=title,
+Callback=function()
+local okk,e=pcall(cb)
+if not okk then log("erro: "..tostring(e)) end
+end,
+})
+end)
+end
+local function lbl(group,text)
+if not group then return end
+pcall(function() group:AddLabel(text) end)
+end
+local function drop(group,key,title,values,def,cb)
+if not group then return end
+local info={
+Title=title,
+Values=values,
+Default=def,
+Multi=false,
+Callback=function(v)
+if cb then cb(v) end
+end,
+}
+local okk=pcall(function() group:AddDropdown(key,info) end)
+if not okk then pcall(function() group:AddDropdown(info) end) end
+end
+
+local function addTab(name,icon)
+local okk,res=pcall(function() return W:AddTab(name,icon) end)
+if okk then return res end
+local okk2,res2=pcall(function() return W:AddTab(name) end)
+if okk2 then return res2 end
+return nil
+end
+local T={}
+T.ESP=addTab("Alvos","eye")
+T.MOV=addTab("Mov","move")
+T.ANTI=addTab("Anti","shield")
+T.FARM=addTab("Farm","coins")
+T.COMBAT=addTab("Combat","swords")
+T.PLAYER=addTab("Player","users")
+T.LOGS=addTab("Logs","terminal")
+T.CONFIG=addTab("Config","settings")
+
+-- ALVOS
+local e1=g(T.ESP,"Nomes")
+tog(e1,"name","Nome",cfg.name)
+tog(e1,"role","Role",cfg.role)
+tog(e1,"dist","Distancia",cfg.dist)
+tog(e1,"hp","Barra de vida",cfg.hp)
+local e2=g(T.ESP,"Caixa")
+drop(e2,"boxmode","Tipo de caixa",{"Off","Corpo","Cantos","3D"},"Off",function(v)
+if v=="Off" then cfg.box="none"
+elseif v=="Corpo" then cfg.box="corpo"
+elseif v=="Cantos" then cfg.box="cantos"
+else cfg.box="3d" end
+log("caixa: "..cfg.box)
+end)
+local e3=g(T.ESP,"Linhas")
+tog(e3,"skeleton","Esqueleto",cfg.skeleton)
+tog(e3,"spline","Snapline",cfg.spline)
+tog(e3,"dot","Ponto na cabeca",cfg.dot)
+local e4=g(T.ESP,"Corpo")
+tog(e4,"chams","Chams",cfg.chams)
+tog(e4,"byrole","Cor por role",cfg.byrole)
+local e5=g(T.ESP,"Perigo")
+tog(e5,"reveal","Revelar assassino",cfg.reveal)
+local e6R=gR(T.ESP,"Ajuste")
+sld(e6R,"maxdist","Distancia maxima",200,4000,cfg.maxdist)
+sld(e6R,"thickness","Espessura",1,5,cfg.thickness)
+local e7R=gR(T.ESP,"Status")
+local function updStatus()
+pcall(function()
+if Fluent and Fluent.Options and e7R then end
+end)
+end
+btn(e6R,"TESTE: NIGHT OK",function()
+local ch=myChar()
+local head=ch and partOf(ch,"Head")
+if not head then log("sem head") return end
+local bb=Instance.new("BillboardGui")
+bb.Size=UDim2.fromOffset(200,40)
+bb.Adornee=head
+bb.StudsOffsetWorldSpace=Vector3.new(0,2,0)
+bb.AlwaysOnTop=true
+bb.Parent=espGui
+local l=Instance.new("TextLabel")
+l.BackgroundTransparency=1
+l.Size=UDim2.new(1,0,1,0)
+l.Font=Enum.Font.GothamBlack
+l.TextSize=16
+l.TextColor3=Color3.fromRGB(120,255,160)
+l.Text="NIGHT OK"
+l.Parent=bb
+log("teste criado")
+task.delay(6,function() bb:Destroy() end)
+end)
+
+-- MOV
+local m1=g(T.MOV,"Velocidade")
+sld(m1,"walkspeed","WalkSpeed",16,500,cfg.walkspeed)
+sld(m1,"jumppower","JumpPower",50,500,cfg.jumppower)
+local m2=g(T.MOV,"Pulo")
+tog(m2,"infjump","Pulo infinito",cfg.infjump)
+tog(m2,"bombjump","Auto bomb jump",cfg.bombjump)
+tog(m2,"wallhop","Wallhop",cfg.wallhop)
+local m3=g(T.MOV,"Voo")
+tog(m3,"fly","Voar (botoes na tela)",cfg.fly,function(on)
+if not on then stopFly() end
+end)
+sld(m3,"flyspeed","Velocidade do voo",10,300,cfg.flyspeed)
+local m4=g(T.MOV,"Outros")
+tog(m4,"noclip","Noclip",cfg.noclip)
+tog(m4,"ghost","Ghost",cfg.ghost)
+local m5R=gR(T.MOV,"Teleporte")
+for _,pl in ipairs(Players:GetPlayers()) do
+if pl~=LP then
+local target=pl
+btn(m5R,"TP: "..pl.Name,function()
+local ch=myChar()
+local tgt=target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+if ch and tgt then
+ch:PivotTo(CFrame.new(tgt.Position+Vector3.new(0,4,0)))
+log("tp -> "..target.Name)
+end
+end)
+end
+end
+
+-- ANTI
+local a1=g(T.ANTI,"Protecao")
+tog(a1,"antiafk","Anti AFK",cfg.antiafk)
+tog(a1,"antivoid","Anti Void",cfg.antivoid)
+tog(a1,"antifling","Anti Fling",cfg.antifling)
+local a2R=gR(T.ANTI,"Info")
+lbl(a2R,"Anti AFK: input a cada 55s")
+lbl(a2R,"Anti Void: volta pra ultima posicao")
+lbl(a2R,"Anti Fling: zera velocidade > 600")
+
+-- FARM
+local f1=g(T.FARM,"Moeda")
+tog(f1,"coin_esp","Coin ESP",cfg.coin_esp)
+tog(f1,"autocollect","Auto coletar",cfg.autocollect)
+sld(f1,"coinradius","Raio de coleta",20,600,cfg.coinradius)
+local f2=g(T.FARM,"Auto farm")
+tog(f2,"autofarm","Auto farm (subsolo)",cfg.autofarm)
+sld(f2,"undery","Altura do subsolo",-200,0,cfg.undery)
+local f3R=gR(T.FARM,"Acoes")
+btn(f3R,"Coletar mais proxima",function()
+local ch,root=myChar()
+if not ch or not root then return end
+local coins=allCoins()
+if #coins==0 then log("sem moeda") return end
+local best,bd=nil,math.huge
+for _,c in ipairs(coins) do
+local d=(c.Position-root.Position).Magnitude
+if d<bd then best,bd=c,d end
+end
+if best then collectAt(best); log("coletando a "..math.floor(bd)) end
+end)
+
+-- COMBAT
+local c1=g(T.COMBAT,"Arma")
+tog(c1,"autoequip","Auto equipar",cfg.autoequip)
+tog(c1,"autoswing","Auto golpe",cfg.autoswing)
+local c2=g(T.COMBAT,"Fuga")
+tog(c2,"escape","Fugir do assassino",cfg.escape)
+sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
+
+-- PLAYER
+local p1=g(T.PLAYER,"Servidor")
+lbl(p1,"clique em logar pra ver nome/role/tools")
+btn(p1,"Logar lista",function()
+for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
+end)
+local p2R=gR(T.PLAYER,"Info")
+lbl(p2R,"knife = Murderer | gun = Sheriff")
+
+-- LOGS
+local l1=g(T.LOGS,"Terminal")
+lbl(l1,"tudo vai pro console tambem")
+btn(l1,"Copiar logs",function()
+local txt=table.concat(LOGS,"\n")
+if setclipboard then pcall(setclipboard,txt); log("copiado ("..#LOGS..")") else log("sem setclipboard") end
+end)
+btn(l1,"Limpar logs",function() LOGS={} end)
+local l2R=gR(T.LOGS,"Dump")
+btn(l2R,"Logar jogadores",function()
+for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
+end)
+
+-- CONFIG
+local s1=g(T.CONFIG,"Sistema")
+btn(s1,"Reset ESP",function() clearESP(); clearCoins(); log("reset") end)
+btn(s1,"Desligar tudo",function()
+running=false
+pcall(clearESP); pcall(clearCoins); pcall(stopFly)
+pcall(function() if padGui then padGui:Destroy() end end)
+pcall(function() if Fluent then Fluent:Destroy() end end)
+end)
+local s2R=gR(T.CONFIG,"Tema")
+btn(s2R,"Escuro",function() pcall(function() Fluent:SetTheme("Dark") end) end)
+btn(s2R,"Ametista",function() pcall(function() Fluent:SetTheme("Amethyst") end) end)
+btn(s2R,"Rosa",function() pcall(function() Fluent:SetTheme("Rose") end) end)
+
+if Fluent then
+pcall(function()
+Fluent:Notify({Title="NIGHT",Content="carregado | drawing: "..(HAS_DRAWING and "sim" or "nao"),Duration=6})
+end)
+end
+end
+
+log("place: "..tostring(game.PlaceId))
+log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
+log("players: "..#Players:GetPlayers())
+log("ui: "..(FLUENT_OK and "fluent" or "night"))
 
 end)
 
