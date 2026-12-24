@@ -70,11 +70,12 @@ end
 end
 
 local LBLREG={}
+local T
 local function regText(obj,key,upper,pad)
 LBLREG[#LBLREG+1]={obj=obj,key=key,upper=upper,pad=pad}
 obj.Text=(pad or "")..(upper and string.upper(T(key)) or T(key))
 end
-local function T(txt)
+T=function(txt)
 local d=I18N[LANG]
 if d and d[txt] then return d[txt] end
 return txt

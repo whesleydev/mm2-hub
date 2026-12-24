@@ -66,7 +66,7 @@ if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
 local running=true
-_G.NIGHT_VERSION="6.3"
+_G.NIGHT_VERSION="6.4"
 local LOGS={}
 local function log(msg)
 local s=tostring(msg)
@@ -1177,7 +1177,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.3"
+local VERSION="6.4"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/lunar_mm2.lua"
 local pendingUpdate=nil
 
@@ -2203,11 +2203,12 @@ end
 end
 
 local LBLREG={}
+local T
 local function regText(obj,key,upper,pad)
 LBLREG[#LBLREG+1]={obj=obj,key=key,upper=upper,pad=pad}
 obj.Text=(pad or "")..(upper and string.upper(T(key)) or T(key))
 end
-local function T(txt)
+T=function(txt)
 local d=I18N[LANG]
 if d and d[txt] then return d[txt] end
 return txt

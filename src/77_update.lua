@@ -1,5 +1,5 @@
 -- ================================ UPDATE (auto reload)
-local VERSION="6.3"
+local VERSION="6.4"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/lunar_mm2.lua"
 local pendingUpdate=nil
 

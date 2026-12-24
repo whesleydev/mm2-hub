@@ -66,7 +66,7 @@ if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
 local running=true
-_G.NIGHT_VERSION="6.3"
+_G.NIGHT_VERSION="6.4"
 local LOGS={}
 local function log(msg)
 local s=tostring(msg)
