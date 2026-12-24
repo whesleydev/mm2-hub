@@ -35,7 +35,7 @@ notifymurderer=false,flingmurderer=false,autogun=false,
 follow=false,follow_target=nil,
 farmhover=true,farmhide_dist=30,collect_dist=12,
 pickup=false,pickup_radius=45,silent=false,autokill_onlymurderer=false,skin=false,
-dumphook=false,silent_remote="",silent_remote_on=false,uiscale=0.85,
+dumphook=false,silent_remote="",silent_remote_on=false,uiscale=0.85,autoupdate=false,
 -- ui
 blur=true,
 }

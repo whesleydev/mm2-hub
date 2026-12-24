@@ -392,6 +392,7 @@ end
 return head
 end
 
+local statL,combL,farmL
 local TABS={
 {"ESP","Alvos"},
 {"MOV","Mov"},
@@ -401,6 +402,7 @@ local TABS={
 {"ROLE","Role"},
 {"PLAYER","Player"},
 {"LOGS","Logs"},
+{"EXPLOIT","Exploits"},
 {"DUMP","Dump"},
 {"CONFIG","Config"},
 }
@@ -433,6 +435,7 @@ b.Activated:Connect(function() selectTab(t[1]) end)
 end
 
 -- ========== ESP
+do
 local pgE=newPage("ESP")
 section(pgE,"NOMES")
 toggle(pgE,"Nome","name")
@@ -487,7 +490,7 @@ slider(pgE,"Distancia maxima","maxdist",200,4000,100)
 slider(pgE,"Espessura","thickness",1,5,1)
 section(pgE,"STATUS")
 button(pgE,"Diagnostico ESP",function() espDebug() end)
-local statL=Instance.new("TextLabel")
+statL=Instance.new("TextLabel")
 statL.Size=UDim2.new(1,0,0,64)
 statL.BackgroundColor3=Color3.fromRGB(11,12,15)
 statL.BorderSizePixel=0
@@ -522,7 +525,9 @@ log("teste criado")
 task.delay(6,function() bb:Destroy() end)
 end,Color3.fromRGB(50,72,52))
 
+end
 -- ========== MOV
+do
 local pgM=newPage("MOV")
 section(pgM,"VELOCIDADE")
 slider(pgM,"WalkSpeed","walkspeed",16,500,4)
@@ -613,7 +618,9 @@ task.wait(5)
 end
 end)
 
+end
 -- ========== ANTI
+do
 local pgA=newPage("ANTI")
 section(pgA,"PROTECAO")
 toggle(pgA,"Anti AFK","antiafk")
@@ -634,7 +641,9 @@ antiL.Text="anti afk: input a cada 55s\nanti void: volta pra ultima posicao segu
 antiL.Parent=pgA
 corner(antiL,8)
 
+end
 -- ========== FARM
+do
 local pgF=newPage("FARM")
 section(pgF,"MOEDA")
 toggle(pgF,"Coin ESP","coin_esp")
@@ -646,7 +655,7 @@ section(pgF,"AUTO FARM")
 toggle(pgF,"Auto farm (subsolo)","autofarm")
 slider(pgF,"Altura do subsolo","undery",-200,0,5)
 section(pgF,"INFO")
-local farmL=Instance.new("TextLabel")
+farmL=Instance.new("TextLabel")
 farmL.Size=UDim2.new(1,0,0,70)
 farmL.BackgroundColor3=Color3.fromRGB(11,12,15)
 farmL.BorderSizePixel=0
@@ -672,7 +681,9 @@ end
 if best then collectAt(best); log(string.format("coletando a %d",math.floor(bd))) end
 end,Color3.fromRGB(52,70,42))
 
+end
 -- ========== COMBAT
+do
 local pgC=newPage("COMBAT")
 section(pgC,"ARMA")
 toggle(pgC,"Auto equipar","autoequip")
@@ -686,37 +697,11 @@ toggle(pgC,"Auto mira","aim")
 toggle(pgC,"Auto atirar / golpear","autofire")
 slider(pgC,"Alcance da mira","aimdist",30,600,30)
 slider(pgC,"Suavidade","aimsmooth",5,100,5)
-section(pgC,"HITBOX INIMIGO")
-toggle(pgC,"Expandir hitbox","hitboxex",function(v)
-if not v and hbRestore then hbRestore() end
-end)
-slider(pgC,"Tamanho da hitbox","hitboxscale",1,10,1)
-seg(pgC,"Parte da hitbox","hitboxparts",{{"Cabeca","Cabeca"},{"Corpo","Corpo"},{"Ambos","Ambos"}})
-toggle(pgC,"So no assassino","hitboxmurderer")
-section(pgC,"EXTRAS")
-toggle(pgC,"Kill Aura","killaura")
-slider(pgC,"Raio do Kill Aura","killaura_radius",5,40,1)
-toggle(pgC,"Reach (x raio)","reach")
-slider(pgC,"Reach x","reach_size",1,3,1)
-toggle(pgC,"Silent aim","silent")
+toggle(pgC,"Silent aim (camera)","silent")
 toggle(pgC,"Auto kill so assassino","autokill_onlymurderer")
 toggle(pgC,"Notificador de assassino","notifymurderer")
-toggle(pgC,"Fling no assassino","flingmurderer")
-toggle(pgC,"Auto pegar arma caida","autogun")
-button(pgC,"Combo vitoria",function()
-cfg.aim=true
-cfg.autofire=true
-cfg.silent=true
-cfg.autokill=true
-cfg.headshot=true
-cfg.aimstyle="Cabeca"
-cfg.hitboxex=true
-cfg.hitboxscale=2
-cfg.hitboxmurderer=false
-log("combo vitoria: ligado")
-end,Color3.fromRGB(58,96,64))
 section(pgC,"INFO")
-local combL=Instance.new("TextLabel")
+combL=Instance.new("TextLabel")
 combL.Size=UDim2.new(1,0,0,90)
 combL.BackgroundColor3=Color3.fromRGB(11,12,15)
 combL.BorderSizePixel=0
@@ -730,7 +715,9 @@ combL.Text="..."
 combL.Parent=pgC
 corner(combL,8)
 
+end
 -- ========== ROLE
+do
 local pgR=newPage("ROLE")
 section(pgR,"AJUDA POR PAPEL")
 toggle(pgR,"Auto kill (TP + golpe)","autokill")
@@ -752,7 +739,9 @@ roleL.Text="..."
 roleL.Parent=pgR
 corner(roleL,8)
 
+end
 -- ========== PLAYER
+do
 local pgP=newPage("PLAYER")
 section(pgP,"SERVIDOR")
 local playerList=Instance.new("Frame")
@@ -814,7 +803,9 @@ button(pgP,"Logar lista",function()
 for _,pl in ipairs(Players:GetPlayers()) do log(roleLine(pl)) end
 end)
 
+end
 -- ========== LOGS
+do
 local pgL=newPage("LOGS")
 section(pgL,"TERMINAL")
 local logBox=Instance.new("TextBox")
@@ -851,7 +842,9 @@ end
 end)
 button(pgL,"Limpar",function() LOGS={}; refreshLogs() end,Color3.fromRGB(70,40,40))
 
+end
 -- ========== DUMP & SILENT
+do
 local pgD=newPage("DUMP")
 section(pgD,"REMOTES")
 input(pgD,"Filtro","dump_filter","knife / gun / hit")
@@ -940,7 +933,76 @@ log("instalado:"..tostring(HOOK.installed).." log:"..tostring(HOOK.on).." silent
 end)
 button(pgD,"Limpar logs",function() LOGS={} end)
 
+-- ========== EXPLOITS / TESTES
+local pgX=newPage("EXPLOIT")
+local warnL=Instance.new("TextLabel")
+warnL.Size=UDim2.new(1,0,0,44)
+warnL.BackgroundColor3=Color3.fromRGB(48,30,18)
+warnL.BorderSizePixel=0
+warnL.Font=Enum.Font.Code
+warnL.TextSize=10
+warnL.TextWrapped=true
+warnL.TextColor3=Color3.fromRGB(255,196,140)
+warnL.TextXAlignment=Enum.TextXAlignment.Left
+warnL.Text="  area de teste. funcoes agressivas/detectaveis. use sabendo do risco."
+warnL.Parent=pgX
+corner(warnL,8)
+
+section(pgX,"HITBOX")
+toggle(pgX,"Expandir hitbox","hitboxex",function(v)
+if not v and hbRestore then hbRestore() end
+end)
+slider(pgX,"Tamanho da hitbox","hitboxscale",1,10,1)
+seg(pgX,"Parte da hitbox","hitboxparts",{{"Cabeca","Cabeca"},{"Corpo","Corpo"},{"Ambos","Ambos"}})
+toggle(pgX,"So no assassino","hitboxmurderer")
+
+section(pgX,"AUTOMACAO AGRESSIVA")
+toggle(pgX,"Kill Aura","killaura")
+slider(pgX,"Raio do Kill Aura","killaura_radius",5,40,1)
+toggle(pgX,"Reach (x raio)","reach")
+slider(pgX,"Reach x","reach_size",1,3,1)
+toggle(pgX,"Fling no assassino","flingmurderer")
+toggle(pgX,"Auto pegar arma caida","autogun")
+
+section(pgX,"SILENT REMOTO")
+remTB=input(pgX,"Remote do silent (ou *)","silent_remote","KnifeHit")
+toggle(pgX,"Silent remoto ON","silent_remote_on",function(v)
+local ok=installHook()
+HOOK.silent=v and ok
+log(v and ("silent remoto: "..cfg.silent_remote) or "silent remoto: OFF")
+end)
+
+button(pgX,"Combo vitoria (roubado)",function()
+cfg.aim=true
+cfg.autofire=true
+cfg.silent=true
+cfg.autokill=true
+cfg.headshot=true
+cfg.aimstyle="Cabeca"
+cfg.hitboxex=true
+cfg.hitboxscale=2
+cfg.hitboxmurderer=false
+log("combo vitoria: ligado")
+end,Color3.fromRGB(58,96,64))
+
+section(pgX,"INFO")
+local exL=Instance.new("TextLabel")
+exL.Size=UDim2.new(1,0,0,64)
+exL.BackgroundColor3=Color3.fromRGB(11,12,15)
+exL.BorderSizePixel=0
+exL.Font=Enum.Font.Code
+exL.TextSize=10
+exL.TextWrapped=true
+exL.TextColor3=THEME.sub
+exL.TextXAlignment=Enum.TextXAlignment.Left
+exL.TextYAlignment=Enum.TextYAlignment.Top
+exL.Text="  hitbox: mexe no tamanho das partes do alvo (client-side).\n  kill aura: ataca tudo no raio. reach multiplica o raio.\n  silent remoto: reescreve o pacote antes de enviar."
+exL.Parent=pgX
+corner(exL,8)
+
+end
 -- ========== CONFIG
+do
 local pgS=newPage("CONFIG")
 section(pgS,"Idioma")
 local langRow=Instance.new("Frame")
@@ -1002,6 +1064,12 @@ sx2=sx2+94
 end
 
 section(pgS,"SISTEMA")
+section(pgS,"Atualizacao")
+toggle(pgS,"Checar ao abrir","autoupdate",function(v)
+if v then task.delay(1,function() checkUpdate(false) end) end
+end)
+button(pgS,"Buscar atualizacao",function() checkUpdate(false) end,Color3.fromRGB(44,52,74))
+button(pgS,"Atualizar agora",function() applyUpdate() end,Color3.fromRGB(70,56,30))
 button(pgS,"Salvar config",function() saveCfg() end,Color3.fromRGB(46,70,54))
 button(pgS,"Carregar config",function()
 if loadCfg() then
@@ -1024,7 +1092,9 @@ pcall(function() espGui:Destroy() end)
 pcall(function() if blur then blur:Destroy() end end)
 end,Color3.fromRGB(120,44,44))
 
+end
 -- ========== FLUTUANTE
+do
 local float=Instance.new("TextButton")
 float.Size=UDim2.fromOffset(46,46)
 float.Position=UDim2.new(0,14,0.5,-23)
@@ -1159,6 +1229,7 @@ log("Night v5 carregado")
 log("place: "..tostring(game.PlaceId))
 log("drawing: "..(HAS_DRAWING and "sim" or "nao"))
 log("players: "..#Players:GetPlayers())
+end
 end
 
 if FLUENT_OK then

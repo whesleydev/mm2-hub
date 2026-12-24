@@ -39,3 +39,10 @@ API correta (docs oficiais, master):
 ## Validação
 - Compilar com Lua real: `python3 -c "import lupa; ... load(src)"` (Luau-only como `continue`
   não passa; evitar).
+
+## Update / versões
+- `VERSION` em `src/77_update.lua`; subir a cada release que mude comportamento.
+- Reload limpa tudo e recarrega do `REMOTE_URL`; hook global é reaproveitado
+  (`_G.NIGHT_HOOK_OK`, `_G.NIGHT_STATE`).
+- Aba `Exploits` guarda o que é agressivo/detectável (hitbox, kill aura, reach,
+  fling, autogun, silent remoto, combo). Abas estáveis ficam limpas.

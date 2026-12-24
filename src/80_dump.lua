@@ -18,8 +18,15 @@ end
 return tostring(a)
 end
 
+_G.NIGHT_STATE={cfg=cfg,hook=HOOK,aim=function() return LASTAIM end}
+
 local function installHook()
 if HOOK.installed then return true end
+if _G.NIGHT_HOOK_OK then
+HOOK.installed=true
+log("hook: reutilizando instancia existente")
+return true
+end
 if not hookmetamethod or not getnamecallmethod then
 log("hook: executor sem hookmetamethod")
 return false
@@ -27,21 +34,25 @@ end
 local ok=pcall(function()
 oldNamecall=hookmetamethod(game,"__namecall",function(self,...)
 local method=getnamecallmethod()
+local st=_G.NIGHT_STATE
+local hcfg=st and st.cfg or cfg
+local hk=st and st.hook or HOOK
+local aim=st and st.aim and st.aim() or LASTAIM
 local okc,isRem=pcall(function() return self:IsA("RemoteEvent") end)
 if method=="FireServer" and okc and isRem then
 local args={...}
-if HOOK.silent and LASTAIM and (cfg.silent_remote=="*" or self.Name==cfg.silent_remote) then
+if hk.silent and aim and (hcfg.silent_remote=="*" or self.Name==hcfg.silent_remote) then
 for i=1,#args do
 local v=args[i]
 if typeof(v)=="Vector3" then
-args[i]=LASTAIM
+args[i]=aim
 elseif typeof(v)=="CFrame" then
-args[i]=CFrame.lookAt(v.Position,LASTAIM)
+args[i]=CFrame.lookAt(v.Position,aim)
 end
 end
-HOOK.calls=HOOK.calls+1
+hk.calls=hk.calls+1
 end
-if HOOK.on then
+if hk.on then
 local parts={}
 for i=1,#args do parts[i]=argStr(args[i]) end
 log(">> "..self.Name.." ("..#args..") "..table.concat(parts,", "))
@@ -52,6 +63,7 @@ return oldNamecall(self,...)
 end)
 end)
 HOOK.installed=ok
+_G.NIGHT_HOOK_OK=ok
 log(ok and "hook instalado" or "hook falhou")
 return ok
 end

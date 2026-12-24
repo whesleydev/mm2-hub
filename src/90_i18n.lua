@@ -48,6 +48,21 @@ de={["DUMP"]="DUMP",["Dump"]="Dump",["Remotes"]="Remotes",["Filtro"]="Filter",["
 ru={["DUMP"]="ДАМП",["Dump"]="Дамп",["Remotes"]="Ремоуты",["Filtro"]="Фильтр",["Listar remotes"]="Список ремоутов",["Copiar lista"]="Копировать список",["Hook: logar FireServer"]="Хук: лог FireServer",["Remote do silent (ou *)"]="Ремоут silent (или *)",["Silent remoto ON"]="Silent ремоут ВКЛ",["Status do hook"]="Статус хука",["Limpar logs"]="Очистить логи"},
 zh={["DUMP"]="导出",["Dump"]="导出",["Remotes"]="远程",["Filtro"]="筛选",["Listar remotes"]="列出远程",["Copiar lista"]="复制列表",["Hook: logar FireServer"]="钩子：记录FireServer",["Remote do silent (ou *)"]="静默远程（或*）",["Silent remoto ON"]="远程静默开",["Status do hook"]="钩子状态",["Limpar logs"]="清空日志"},
 }
+local I18N_EXTRA4={
+en={["Exploits"]="Exploits",["Atualizacao"]="Update",["Buscar atualizacao"]="Check for update",["Atualizar agora"]="Update now",["Checar ao abrir"]="Check on launch",["Auto pegar arma caida"]="Auto pick gun"},
+es={["Exploits"]="Exploits",["Atualizacao"]="Actualizacion",["Buscar atualizacao"]="Buscar actualizacion",["Atualizar agora"]="Actualizar ahora",["Checar ao abrir"]="Revisar al abrir",["Auto pegar arma caida"]="Auto recoger arma"},
+fr={["Exploits"]="Exploits",["Atualizacao"]="Mise a jour",["Buscar atualizacao"]="Verifier MAJ",["Atualizar agora"]="Mettre a jour",["Checar ao abrir"]="Verifier au lancement",["Auto pegar arma caida"]="Auto ramasser arme"},
+it={["Exploits"]="Exploits",["Atualizacao"]="Aggiornamento",["Buscar atualizacao"]="Cerca aggiornamenti",["Atualizar agora"]="Aggiorna ora",["Checar ao abrir"]="Controlla all'avvio",["Auto pegar arma caida"]="Auto raccogli arma"},
+de={["Exploits"]="Exploits",["Atualizacao"]="Update",["Buscar atualizacao"]="Update suchen",["Atualizar agora"]="Jetzt updaten",["Checar ao abrir"]="Beim Start prufen",["Auto pegar arma caida"]="Waffe auto aufheben"},
+ru={["Exploits"]="Эксплойты",["Atualizacao"]="Обновление",["Buscar atualizacao"]="Проверить обновление",["Atualizar agora"]="Обновить сейчас",["Checar ao abrir"]="Проверять при запуске",["Auto pegar arma caida"]="Авто подбор оружия"},
+zh={["Exploits"]="漏洞",["Atualizacao"]="更新",["Buscar atualizacao"]="检查更新",["Atualizar agora"]="立即更新",["Checar ao abrir"]="启动时检查",["Auto pegar arma caida"]="自动捡枪"},
+}
+for lang,d in pairs(I18N_EXTRA4) do
+if I18N[lang] then
+for k,v in pairs(d) do I18N[lang][k]=v end
+end
+end
+
 for lang,d in pairs(I18N_EXTRA3) do
 if I18N[lang] then
 for k,v in pairs(d) do I18N[lang][k]=v end

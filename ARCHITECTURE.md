@@ -18,6 +18,7 @@ das partes (concatenação pura, sem bundler), então todo `local` continua no m
 | `70_role` | loop de role (alvo por papel, hitbox de mira, LASTAIM) |
 | `75_config_io` | `saveCfg/loadCfg` (writefile/readfile) |
 | `76_watchdog` | destrava personagem (PlatformStand/WalkSpeed/Anchored) |
+| `77_update` | VERSION, check/apply update (hard unload + reload), toast |
 | `80_dump` | `svcOf/remoteList/dumpRemotes`, hook `__namecall` (log + silent remoto) |
 | `81_espdiag` | `espReason/espDebug` (por que um player não aparece) |
 | `82_hitbox_extras` | hitbox, kill aura, reach, notifier, fling, autogun, follow |
@@ -35,6 +36,15 @@ das partes (concatenação pura, sem bundler), então todo `local` continua no m
 - UI só escreve em `cfg` e chama `log`; feature lê `cfg` — sem acoplamento direto.
 - `LASTAIM` = posição da cabeça do alvo atual, usada pelo hook de silent.
 - Nenhum efeito colateral em callback de criação (Fluent dispara `Default` no boot).
+
+## Update
+
+- `VERSION` em `src/77_update.lua` é a fonte de verdade; `_G.NIGHT_VERSION` espelha.
+- `Buscar atualizacao` baixa `REMOTE_URL`, extrai `local VERSION="..."` e compara.
+- `Atualizar agora`: `running=false` → limpa ESP/moedas/voo → destrói GUIs/blur →
+  `loadstring(novo)` em thread nova. Hook `__namecall` é **reaproveitado** via
+  `_G.NIGHT_HOOK_OK` + `_G.NIGHT_STATE` (cfg/hook/aim apontam para a instância nova).
+- **Regra:** toda mudança de comportamento sobe `VERSION` (senão não detecta update).
 
 ## Build / validação
 
