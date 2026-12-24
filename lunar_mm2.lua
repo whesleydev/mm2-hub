@@ -117,7 +117,7 @@ notifymurderer=false,flingmurderer=false,autogun=false,
 follow=false,follow_target=nil,
 farmhover=true,farmhide_dist=30,collect_dist=12,
 pickup=false,pickup_radius=45,silent=false,autokill_onlymurderer=false,skin=false,
-dumphook=false,silent_remote="",silent_remote_on=false,
+dumphook=false,silent_remote="",silent_remote_on=false,uiscale=0.85,
 -- ui
 blur=true,
 }
@@ -920,6 +920,47 @@ end)
 task.wait(0.06)
 end
 end)
+
+-- ================================ CONFIG SAVE/LOAD
+local CFG_FILE="night_cfg.txt"
+local function encVal(v)
+if type(v)=="string" then return '"'..v:gsub('"','')..'"' end
+if type(v)=="boolean" or type(v)=="number" then return tostring(v) end
+return "nil"
+end
+
+local function saveCfg()
+if not writefile then log("sem writefile") return false end
+local out={}
+for k,v in pairs(cfg) do
+if type(v)=="string" or type(v)=="boolean" or type(v)=="number" then
+out[#out+1]=k.."="..encVal(v)
+end
+end
+table.sort(out)
+local ok=pcall(writefile,CFG_FILE,table.concat(out,"\n"))
+log(ok and ("config salva ("..#out..")") or "falha ao salvar")
+return ok
+end
+
+local function loadCfg()
+if not (readfile and isfile and isfile(CFG_FILE)) then log("sem config salva") return false end
+local ok,data=pcall(readfile,CFG_FILE)
+if not ok or not data then log("falha ao ler") return false end
+local n=0
+for line in data:gmatch("[^\n]+") do
+local k,v=line:match("^([%w_]+)=(.*)$")
+if k and cfg[k]~=nil then
+if v=="true" then cfg[k]=true
+elseif v=="false" then cfg[k]=false
+elseif tonumber(v) then cfg[k]=tonumber(v)
+else cfg[k]=v:gsub('^"',''):gsub('"$','') end
+n=n+1
+end
+end
+log("config carregada ("..n..")")
+return true
+end
 
 -- ================================ WATCHDOG DE MOVIMENTO
 local function unlockChar()
@@ -2927,6 +2968,7 @@ b.Parent=sizeRow
 corner(b,7)
 local target=sz[2]
 b.Activated:Connect(function()
+cfg.uiscale=target
 TweenService:Create(scale,TweenInfo.new(0.25,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Scale=target}):Play()
 log("escala do menu: "..target)
 end)
@@ -2934,6 +2976,15 @@ sx2=sx2+94
 end
 
 section(pgS,"SISTEMA")
+button(pgS,"Salvar config",function() saveCfg() end,Color3.fromRGB(46,70,54))
+button(pgS,"Carregar config",function()
+if loadCfg() then
+pcall(function() if blur then blur.Enabled=(cfg.blur and main.Visible) end end)
+pcall(function() if scaleRef then scaleRef.Scale=cfg.uiscale or scaleRef.Scale end end)
+applyLang()
+log("config aplicada")
+end
+end,Color3.fromRGB(46,58,70))
 button(pgS,"Destravar personagem",function()
 pcall(stopFly)
 unlockChar()
@@ -2966,6 +3017,7 @@ local scale=Instance.new("UIScale")
 scale.Scale=1
 scale.Parent=main
 scaleRef=scale
+if cfg.uiscale then scale.Scale=cfg.uiscale end
 scale:GetPropertyChangedSignal("Scale"):Connect(function()
 for _,fn in ipairs(CANVASBIND) do pcall(fn) end
 end)
@@ -3087,13 +3139,8 @@ if FLUENT_OK then
 local W=FLUENT_WINDOW
 local function sec(t,name)
 if not t then return nil end
-local tname=T(name)
-local okk,res=pcall(function() return t:AddSection(tname) end)
+local okk,res=pcall(function() return t:AddSection(T(name)) end)
 if okk and res then return res end
-local okk2,res2=pcall(function() return t:AddSection(tname,nil) end)
-if okk2 then return res2 end
-local okk3,res3=pcall(function() return t:AddLeftGroupbox(tname) end)
-if okk3 then return res3 end
 return nil
 end
 local g=sec
