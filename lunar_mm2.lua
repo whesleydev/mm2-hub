@@ -110,6 +110,7 @@ killaura=false,killaura_radius=10,reach=false,reach_size=1.5,
 notifymurderer=false,flingmurderer=false,autogun=false,
 follow=false,follow_target=nil,
 farmhover=true,farmhide_dist=30,collect_dist=12,
+pickup=false,pickup_radius=45,silent=false,autokill_onlymurderer=false,skin=false,
 -- ui
 blur=true,
 }
@@ -286,7 +287,7 @@ return mn,mx
 end
 
 local function billboardFor(t,ch)
-local head=partOf(ch,"Head")
+local head=partOf(ch,"Head") or partOf(ch,"UpperTorso") or partOf(ch,"Torso")
 if not head then return nil end
 if t.bill and t.bill.Adornee==head then return t.bill end
 if t.bill then t.bill:Destroy() end
@@ -867,10 +868,19 @@ if cfg.autofire and tdist<=cfg.aimdist then
 local tool=equippedTool(ch)
 if tool and os.clock()-lastFire>0.5 then
 lastFire=os.clock()
+if cfg.silent then
+local oldCam=cam.CFrame
+cam.CFrame=CFrame.new(cam.CFrame.Position,aimPos)
+pcall(function() tool:Activate() end)
+task.delay(0.07,function()
+pcall(function() cam.CFrame=oldCam end)
+end)
+else
 pcall(function() tool:Activate() end)
 end
 end
-if cfg.autokill and tdist<=cfg.killdist then
+end
+if cfg.autokill and tdist<=cfg.killdist and ((not cfg.autokill_onlymurderer) or getRole(target)=="Murderer") then
 local tool=equippedTool(ch)
 ch:PivotTo(CFrame.new(tpos+Vector3.new(0,2,0)))
 if cfg.aim then
@@ -902,6 +912,32 @@ end)
 task.wait(0.06)
 end
 end)
+
+-- ================================ ESP DIAGNOSTICO
+local function espReason(pl)
+if pl==LP then return "eu" end
+local ch=pl.Character
+if not ch then return "sem Character" end
+local hum=ch:FindFirstChildOfClass("Humanoid")
+if not hum then return "sem Humanoid" end
+if hum.Health<=0 then return "morto" end
+local root=ch:FindFirstChild("HumanoidRootPart")
+if not root then return "sem HumanoidRootPart" end
+local head=partOf(ch,"Head")
+if not head then return "sem Head" end
+local d=(root.Position-Camera.CFrame.Position).Magnitude
+if d>cfg.maxdist and not (cfg.reveal and getRole(pl)=="Murderer") then
+return "longe ("..math.floor(d)..">"..cfg.maxdist..")"
+end
+return "ok ("..math.floor(d)..")"
+end
+
+local function espDebug()
+log("=== ESP DEBUG | drawing:"..(HAS_DRAWING and "sim" or "nao").." ===")
+for _,pl in ipairs(Players:GetPlayers()) do
+log(pl.Name.." -> "..espReason(pl))
+end
+end
 
 -- ================================ HITBOX / EXTRAS / FOLLOW
 local travelToRef
@@ -1094,6 +1130,7 @@ list[#list+1]=d:GetFullName()
 end
 end
 log("=== FUNCOES/REMOTES ("..#list..") ===")
+log("para silent aim: copie o nome do remote de dano (knife/gun) e me envie")
 for i=1,math.min(#list,150) do log("  "..list[i]) end
 for _,pl in ipairs(Players:GetPlayers()) do
 local tl=toolsOf(pl)
@@ -1169,7 +1206,7 @@ r.Parent=sf
 local rc=Instance.new("UICorner"); rc.CornerRadius=UDim.new(0,8); rc.Parent=r
 
 local l=Instance.new("TextLabel")
-l.Size=UDim2.new(1,-180,1,0)
+l.Size=UDim2.new(1,-196,1,0)
 l.Position=UDim2.fromOffset(8,0)
 l.BackgroundTransparency=1
 l.Text=pl.Name.."  ["..getRole(pl).."]"
@@ -1179,9 +1216,24 @@ l.TextXAlignment=Enum.TextXAlignment.Left
 l.TextColor3=roleColor(getRole(pl))
 l.Parent=r
 
+local sk=Instance.new("TextButton")
+sk.Size=UDim2.fromOffset(44,26)
+sk.Position=UDim2.new(1,-190,0.5,-13)
+sk.BackgroundColor3=Color3.fromRGB(110,80,50)
+sk.BorderSizePixel=0
+sk.Text="skin"
+sk.Font=Enum.Font.GothamBold
+sk.TextSize=9
+sk.TextColor3=Color3.new(1,1,1)
+sk.Parent=r
+local skc=Instance.new("UICorner"); skc.CornerRadius=UDim.new(0,6); skc.Parent=sk
+sk.Activated:Connect(function()
+copySkin(pl)
+end)
+
 local fw=Instance.new("TextButton")
-fw.Size=UDim2.fromOffset(50,26)
-fw.Position=UDim2.new(1,-170,0.5,-13)
+fw.Size=UDim2.fromOffset(44,26)
+fw.Position=UDim2.new(1,-144,0.5,-13)
 fw.BackgroundColor3=Color3.fromRGB(70,60,110)
 fw.BorderSizePixel=0
 fw.Text="seguir"
@@ -1206,8 +1258,8 @@ end)
 if cfg.follow and cfg.follow_target==pl then fw.Text="parar" end
 
 local tp=Instance.new("TextButton")
-tp.Size=UDim2.fromOffset(46,26)
-tp.Position=UDim2.new(1,-114,0.5,-13)
+tp.Size=UDim2.fromOffset(38,26)
+tp.Position=UDim2.new(1,-98,0.5,-13)
 tp.BackgroundColor3=Color3.fromRGB(40,70,110)
 tp.BorderSizePixel=0
 tp.Text="TP"
@@ -1226,8 +1278,8 @@ end
 end)
 
 local vb=Instance.new("TextButton")
-vb.Size=UDim2.fromOffset(40,26)
-vb.Position=UDim2.new(1,-62,0.5,-13)
+vb.Size=UDim2.fromOffset(36,26)
+vb.Position=UDim2.new(1,-56,0.5,-13)
 vb.BackgroundColor3=Color3.fromRGB(40,44,56)
 vb.BorderSizePixel=0
 vb.Text="ver"
@@ -1424,6 +1476,79 @@ task.wait(0.1)
 end
 end)
 
+-- magnet: coleta por raio (sem encostar na moeda)
+task.spawn(function()
+while running do
+pcall(function()
+if not cfg.pickup then return end
+local ch,root=myChar()
+if not ch or not root then return end
+local home=root.CFrame
+local got=0
+for _,c in ipairs(allCoins()) do
+if (c.Position-home.Position).Magnitude<=cfg.pickup_radius then
+ch:PivotTo(CFrame.new(c.Position+Vector3.new(0,2,0)))
+if firetouchinterest then
+pcall(firetouchinterest,c,root,0)
+pcall(firetouchinterest,c,root,1)
+end
+got=got+1
+if got>=3 then break end
+end
+end
+if got>0 then
+ch:PivotTo(home)
+end
+end)
+task.wait(0.12)
+end
+end)
+
+-- copy skin (visual, local)
+local function copySkin(pl)
+pcall(function()
+local ch=myChar()
+local tch=pl.Character
+if not ch or not tch then return end
+local tool=nil
+for _,d in ipairs(tch:GetChildren()) do
+if d:IsA("Tool") then tool=d end
+end
+if tool then
+local old=ch:FindFirstChild("NightSkin")
+if old then old:Destroy() end
+local clone=tool:Clone()
+clone.Name="NightSkin"
+for _,d in ipairs(clone:GetDescendants()) do
+if d:IsA("BasePart") then
+d.CanCollide=false
+d.Massless=true
+end
+if d:IsA("Script") or d:IsA("LocalScript") then d:Destroy() end
+end
+local hand=partOf(ch,"RightHand") or partOf(ch,"Right Arm")
+local handle=clone:FindFirstChild("Handle")
+if hand and handle then
+clone.Parent=ch
+local weld=Instance.new("Weld")
+weld.Part0=hand
+weld.Part1=handle
+weld.C0=CFrame.new(0,-0.45,0)
+weld.Parent=handle
+log("skin copiada: "..tool.Name.." de "..pl.Name)
+else
+log("skin: sem handle/mao")
+end
+end
+for _,acc in ipairs(tch:GetChildren()) do
+if acc:IsA("Accessory") then
+local c=acc:Clone()
+c.Parent=ch
+end
+end
+end)
+end
+
 -- esp/coleta de moeda
 task.spawn(function()
 while running do
@@ -1572,6 +1697,21 @@ for k,v in pairs(d) do I18N[lang][k]=v end
 end
 end
 
+local I18N_EXTRA2={
+en={["Silent aim"]="Silent aim",["Auto kill so assassino"]="Prioritize murderers",["Raio de coleta (magnet)"]="Pickup radius (magnet)",["Raio do magnet"]="Magnet radius",["Diagnostico ESP"]="ESP diagnostics",["Skin"]="Skin",["Combo vitoria"]="Win combo",["Dump remotes"]="Dump remotes"},
+es={["Silent aim"]="Punteria silenciosa",["Auto kill so assassino"]="Priorizar asesino",["Raio de coleta (magnet)"]="Radio de recogida (iman)",["Raio do magnet"]="Radio del iman",["Diagnostico ESP"]="Diagnostico ESP",["Skin"]="Aspecto",["Combo vitoria"]="Combo victoria",["Dump remotes"]="Volcar remotos"},
+fr={["Silent aim"]="Visee silencieuse",["Auto kill so assassino"]="Prioriser meurtrier",["Raio de coleta (magnet)"]="Rayon de collecte (aimant)",["Raio do magnet"]="Rayon aimant",["Diagnostico ESP"]="Diagnostic ESP",["Skin"]="Apparence",["Combo vitoria"]="Combo victoire",["Dump remotes"]="Dump remotes"},
+it={["Silent aim"]="Mira silenziosa",["Auto kill so assassino"]="Priorita assassino",["Raio de coleta (magnet)"]="Raggio raccolta (magnete)",["Raio do magnet"]="Raggio magnete",["Diagnostico ESP"]="Diagnostica ESP",["Skin"]="Skin",["Combo vitoria"]="Combo vittoria",["Dump remotes"]="Dump remoti"},
+de={["Silent aim"]="Stilles Zielen",["Auto kill so assassino"]="Moerder bevorzugen",["Raio de coleta (magnet)"]="Sammelradius (Magnet)",["Raio do magnet"]="Magnetradius",["Diagnostico ESP"]="ESP Diagnose",["Skin"]="Skin",["Combo vitoria"]="Sieg Combo",["Dump remotes"]="Remotes dumpen"},
+ru={["Silent aim"]="Тихий прицел",["Auto kill so assassino"]="Приоритет убийце",["Raio de coleta (magnet)"]="Радиус сбора (магнит)",["Raio do magnet"]="Радиус магнита",["Diagnostico ESP"]="Диагностика ESP",["Skin"]="Скин",["Combo vitoria"]="Комбо победы",["Dump remotes"]="Дамп ремоутов"},
+zh={["Silent aim"]="静默自瞄",["Auto kill so assassino"]="优先杀手",["Raio de coleta (magnet)"]="拾取半径（磁铁）",["Raio do magnet"]="磁铁半径",["Diagnostico ESP"]="ESP诊断",["Skin"]="皮肤",["Combo vitoria"]="胜利连招",["Dump remotes"]="导出远程"},
+}
+for lang,d in pairs(I18N_EXTRA2) do
+if I18N[lang] then
+for k,v in pairs(d) do I18N[lang][k]=v end
+end
+end
+
 local LBLREG={}
 local function regText(obj,key,upper,pad)
 LBLREG[#LBLREG+1]={obj=obj,key=key,upper=upper,pad=pad}
@@ -1583,21 +1723,58 @@ if d and d[txt] then return d[txt] end
 return txt
 end
 local CANVASBIND={}
-local function applyLang()
-for _,e in ipairs(LBLREG) do
-pcall(function()
-if e.obj then
-local txt=T(e.key)
-e.obj.Text=(e.pad or "")..(e.upper and string.upper(txt) or txt)
-return
+local KEYS={}
+for _,lang in pairs(I18N) do
+for k in pairs(lang) do KEYS[k]=true end
 end
-local o=e.el
-local txt=T(e.key)
-if o.SetTitle then o:SetTitle(txt) return end
-if o.Title then o.Title.Text=txt return end
-if o.TitleLabel then o.TitleLabel.Text=txt return end
+for _,d in pairs(I18N_EXTRA) do
+for k in pairs(d) do KEYS[k]=true end
+end
+
+local TXTORIG=setmetatable({},{__mode="k"})
+
+local function matchKey(txt)
+if KEYS[txt] then return txt end
+local trimmed=txt:match("^%s*(.-)%s*$") or txt
+if KEYS[trimmed] then return trimmed end
+for k in pairs(KEYS) do
+if string.upper(k)==string.upper(trimmed) then return k end
+end
+return nil
+end
+
+local function translateTree(root)
+if not root then return end
+for _,d in ipairs(root:GetDescendants()) do
+if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+pcall(function()
+local orig=TXTORIG[d]
+if not orig then
+local k=matchKey(d.Text)
+if k then
+orig=k
+TXTORIG[d]=k
+end
+end
+if orig then
+local tr=T(orig)
+if d:IsA("TextLabel") and d.Text:sub(1,2)=="  " then
+d.Text="  "..string.upper(tr)
+else
+d.Text=tr
+end
+end
 end)
 end
+end
+end
+
+local function applyLang()
+if FLUENT_OK and FLUENT_WINDOW and FLUENT_WINDOW.GUI then
+pcall(translateTree,FLUENT_WINDOW.GUI)
+end
+local cg=NIGHT_GUI
+if cg then pcall(translateTree,cg) end
 for _,fn in ipairs(CANVASBIND) do pcall(fn) end
 end
 
@@ -1612,6 +1789,7 @@ return c
 end
 
 local gui=Instance.new("ScreenGui")
+NIGHT_GUI=gui
 gui.Name="Night"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true
 gui.DisplayOrder=100; gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 pcall(function() gui.Parent=gethui and gethui() or LP:WaitForChild("PlayerGui") end)
@@ -2053,6 +2231,7 @@ section(pgE,"AJUSTE")
 slider(pgE,"Distancia maxima","maxdist",200,4000,100)
 slider(pgE,"Espessura","thickness",1,5,1)
 section(pgE,"STATUS")
+button(pgE,"Diagnostico ESP",function() espDebug() end)
 local statL=Instance.new("TextLabel")
 statL.Size=UDim2.new(1,0,0,64)
 statL.BackgroundColor3=Color3.fromRGB(11,12,15)
@@ -2205,6 +2384,8 @@ local pgF=newPage("FARM")
 section(pgF,"MOEDA")
 toggle(pgF,"Coin ESP","coin_esp")
 toggle(pgF,"Auto coletar","autocollect")
+toggle(pgF,"Raio de coleta (magnet)","pickup")
+slider(pgF,"Raio do magnet","pickup_radius",10,150,5)
 slider(pgF,"Raio de coleta","coinradius",20,600,20)
 section(pgF,"AUTO FARM")
 toggle(pgF,"Auto farm (subsolo)","autofarm")
@@ -2262,9 +2443,23 @@ toggle(pgC,"Kill Aura","killaura")
 slider(pgC,"Raio do Kill Aura","killaura_radius",5,40,1)
 toggle(pgC,"Reach (x raio)","reach")
 slider(pgC,"Reach x","reach_size",1,3,1)
+toggle(pgC,"Silent aim","silent")
+toggle(pgC,"Auto kill so assassino","autokill_onlymurderer")
 toggle(pgC,"Notificador de assassino","notifymurderer")
 toggle(pgC,"Fling no assassino","flingmurderer")
 toggle(pgC,"Auto pegar arma caida","autogun")
+button(pgC,"Combo vitoria",function()
+cfg.aim=true
+cfg.autofire=true
+cfg.silent=true
+cfg.autokill=true
+cfg.headshot=true
+cfg.aimstyle="Cabeca"
+cfg.hitboxex=true
+cfg.hitboxscale=2
+cfg.hitboxmurderer=false
+log("combo vitoria: ligado")
+end,Color3.fromRGB(58,96,64))
 section(pgC,"INFO")
 local combL=Instance.new("TextLabel")
 combL.Size=UDim2.new(1,0,0,90)
@@ -2773,6 +2968,7 @@ local e6R=gR(T.ESP,"Ajuste")
 sld(e6R,"maxdist","Distancia maxima",200,4000,cfg.maxdist)
 sld(e6R,"thickness","Espessura",1,5,cfg.thickness)
 local e7R=gR(T.ESP,"Status")
+btn(e7R,"Diagnostico ESP",function() espDebug() end)
 local function updStatus()
 pcall(function()
 if Fluent and Fluent.Options and e7R then end
@@ -2833,6 +3029,8 @@ lbl(a2R,"Anti Fling: zera velocidade > 600")
 local f1=g(T.FARM,"Moeda")
 tog(f1,"coin_esp","Coin ESP",cfg.coin_esp)
 tog(f1,"autocollect","Auto coletar",cfg.autocollect)
+tog(f1,"pickup","Raio de coleta (magnet)",cfg.pickup)
+sld(f1,"pickup_radius","Raio do magnet",10,150,cfg.pickup_radius)
 sld(f1,"coinradius","Raio de coleta",20,600,cfg.coinradius)
 local f2=g(T.FARM,"Auto farm")
 drop(f2,"travel","Modo de movimento",{"Teleporte","Voo","Andar"},"Teleporte",function(v)
@@ -2884,9 +3082,22 @@ tog(cX,"killaura","Kill Aura",cfg.killaura)
 sld(cX,"killaura_radius","Raio do Kill Aura",5,40,cfg.killaura_radius)
 tog(cX,"reach","Reach (x raio)",cfg.reach)
 sld(cX,"reach_size","Reach x",1,3,cfg.reach_size)
+tog(cX,"silent","Silent aim",cfg.silent)
+tog(cX,"autokill_onlymurderer","Auto kill so assassino",cfg.autokill_onlymurderer)
 tog(cX,"notifymurderer","Notificador de assassino",cfg.notifymurderer)
 tog(cX,"flingmurderer","Fling no assassino",cfg.flingmurderer)
 tog(cX,"autogun","Auto pegar arma caida",cfg.autogun)
+btn(cX,"Combo vitoria",function()
+cfg.aim=true
+cfg.autofire=true
+cfg.silent=true
+cfg.autokill=true
+cfg.aimstyle="Cabeca"
+cfg.hitboxex=true
+cfg.hitboxscale=2
+cfg.hitboxmurderer=false
+log("combo vitoria: ligado")
+end)
 local c2=g(T.COMBAT,"Fuga")
 tog(c2,"escape","Fugir do assassino",cfg.escape)
 sld(c2,"escape_radius","Raio de fuga",10,200,cfg.escape_radius)
