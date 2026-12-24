@@ -66,7 +66,7 @@ if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
 local running=true
-_G.NIGHT_VERSION="6.4"
+_G.NIGHT_VERSION="6.5"
 local LOGS={}
 local function log(msg)
 local s=tostring(msg)
@@ -1177,8 +1177,8 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.4"
-local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/lunar_mm2.lua"
+local VERSION="6.5"
+local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
 local function fetchRemote()
@@ -2330,7 +2330,7 @@ tagline.Font=Enum.Font.Gotham
 tagline.TextSize=9
 tagline.TextColor3=THEME.sub
 tagline.TextXAlignment=Enum.TextXAlignment.Left
-tagline.Text="mm2 - mobile"
+tagline.Text="mm2 - mobile · v"..(_G.NIGHT_VERSION or "?")
 tagline.Parent=header
 
 local minBtn=Instance.new("TextButton")
