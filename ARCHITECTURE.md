@@ -1,0 +1,47 @@
+# Night — arquitetura
+
+Fonte modular em `src/`, artefato único gerado em `lunar_mm2.lua` (é o que o executor carrega).
+`python3 build.py` concatena os módulos **em ordem de nome**; a saída é byte-idêntica à soma
+das partes (concatenação pura, sem bundler), então todo `local` continua no mesmo escopo.
+
+## Módulos (ordem = dependência)
+
+| arquivo | responsabilidade |
+|---|---|
+| `00_boot` | serviços, loader do Fluent (desligado), tabela `cfg`, helpers de log/pcall |
+| `10_theme` | paletas, `THEME` |
+| `20_util` | `partOf/myChar/getRole/roleLine/allCoins/w2s/bodyLimits`, pool de ESP, billboards |
+| `30_esp` | loop de ESP (Drawing + fallback Billboard), highlights |
+| `40_movement` | fly (BodyVelocity + PlatformStand), noclip, ghost, jump |
+| `50_anti` | anti-AFK, anti-void, anti-fling |
+| `60_combat` | auto equip/swing, fuga, kill loop (mira, autofire, silent, autokill) |
+| `70_role` | loop de role (alvo por papel, hitbox de mira, LASTAIM) |
+| `75_config_io` | `saveCfg/loadCfg` (writefile/readfile) |
+| `76_watchdog` | destrava personagem (PlatformStand/WalkSpeed/Anchored) |
+| `80_dump` | `svcOf/remoteList/dumpRemotes`, hook `__namecall` (log + silent remoto) |
+| `81_espdiag` | `espReason/espDebug` (por que um player não aparece) |
+| `82_hitbox_extras` | hitbox, kill aura, reach, notifier, fling, autogun, follow |
+| `83_players` | lista de players, modal (TP/ver/seguir/skin), descobrir funções |
+| `84_farm` | auto farm, magnet de coleta, copy skin, coin ESP |
+| `85_flypad` | pad SUBIR/DESCER |
+| `90_i18n` | `I18N`, `I18N_EXTRA*`, `T`, `translateTree`, `applyLang` |
+| `95_ui` | UI própria (abas, widgets, loop, boot) + bloco Fluent opcional + handler fatal |
+
+## Contratos
+
+- `cfg` é a única fonte de estado (persistida em `night_cfg.txt`).
+- Loops de feature são `task.spawn` com `while running do pcall(...) end`; nada pode
+  bloquear o loop principal (0.06–1s por iteração).
+- UI só escreve em `cfg` e chama `log`; feature lê `cfg` — sem acoplamento direto.
+- `LASTAIM` = posição da cabeça do alvo atual, usada pelo hook de silent.
+- Nenhum efeito colateral em callback de criação (Fluent dispara `Default` no boot).
+
+## Build / validação
+
+```
+python3 build.py       # gera lunar_mm2.lua e compila com Lua real (lupa)
+python3 tests/check.py # build + compile + invariantes
+```
+
+Regra: **só commitar se `tests/check.py` passar**. `continue` (Luau) não passa no
+validador Lua 5.5 — evitar ou isolar.
