@@ -1,7 +1,7 @@
 -- NIGHT v4 | MM2 | Android
 -- loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/USER/mm2-hub@main/lunar_mm2.lua"))()
 
-local NIGHT_VER="6.7"
+local NIGHT_VER="6.8"
 print("[NIGHT] v"..NIGHT_VER.." iniciando")
 
 local ok, err = pcall(function()
@@ -68,6 +68,34 @@ local LP=Players.LocalPlayer
 if not LP then error("LocalPlayer nulo") end
 local Camera=Workspace.CurrentCamera
 
+-- diag: mostra o ultimo passo na tela (some em 12s)
+local DIAG_LBL=nil
+pcall(function()
+local dg=Instance.new("ScreenGui")
+dg.Name="NightDiag"; dg.IgnoreGuiInset=true; dg.ResetOnSpawn=false
+dg.DisplayOrder=2000
+dg.Parent=LP:WaitForChild("PlayerGui")
+local f=Instance.new("Frame")
+f.Size=UDim2.fromOffset(250,20)
+f.Position=UDim2.fromOffset(8,8)
+f.BackgroundColor3=Color3.fromRGB(10,12,16)
+f.BackgroundTransparency=0.15
+f.BorderSizePixel=0
+f.Parent=dg
+local l=Instance.new("TextLabel")
+l.Size=UDim2.new(1,-10,1,0)
+l.Position=UDim2.fromOffset(5,0)
+l.BackgroundTransparency=1
+l.Font=Enum.Font.Code
+l.TextSize=10
+l.TextColor3=Color3.fromRGB(150,230,180)
+l.TextXAlignment=Enum.TextXAlignment.Left
+l.Text="[NIGHT] boot"
+l.Parent=f
+DIAG_LBL=l
+task.delay(12,function() pcall(function() dg:Destroy() end) end)
+end)
+
 local running=true
 _G.NIGHT_VERSION=NIGHT_VER
 local LOGS={}
@@ -77,6 +105,7 @@ local t=os.date("*t")
 LOGS[#LOGS+1]=string.format("%02d:%02d:%02d  %s",t.hour,t.min,t.sec,s)
 if #LOGS>1200 then table.remove(LOGS,1) end
 print("[NIGHT] "..s)
+if DIAG_LBL and DIAG_LBL.Parent then pcall(function() DIAG_LBL.Text="[NIGHT] "..s:sub(1,40) end) end
 end
 local function try(f,...)
 local okk,e=pcall(f,...)
@@ -1182,7 +1211,7 @@ end
 end)
 
 -- ================================ UPDATE (auto reload)
-local VERSION="6.7"
+local VERSION="6.8"
 local REMOTE_URL="https://raw.githubusercontent.com/whesleydev/mm2-hub/main/main.lua"
 local pendingUpdate=nil
 
